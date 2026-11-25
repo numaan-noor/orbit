@@ -2,7 +2,7 @@
 
 ## Current state
 
-Only the foundation exists. Not implemented: authentication, organisations, memberships, roles, entitlements, audit log, any database schema or RLS policies, and all ORBIT Travel features. Routes `/auth`, `/onboarding`, `/platform-admin`, `/app` and `/app/travel` are placeholders. The `/app` shell has no auth. `/platform-admin` performs no client-side check on purpose; real protection must be server-side.
+The Phase 1 foundation now includes Supabase email sign-up/sign-in, protected app and onboarding routes, organisation creation through a database RPC, membership-based workspace switching, separate platform memberships, audit events, and tenant RLS. `supabase/tests/organisation_rls.test.sql` checks visibility across two organisations. No subscriptions or Travel operations are implemented yet. Platform memberships must be provisioned by a trusted database operator.
 
 ## Rules
 

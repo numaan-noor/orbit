@@ -2,7 +2,7 @@
 
 **One world. Every business.** — by Codestack Software Solutions
 
-ORBIT is a platform of independent, industry-specific business applications on shared infrastructure. The first application is **ORBIT Travel**. This repository currently holds the technical foundation only: a working app shell, tooling and an empty Supabase project. No authentication, tenancy, subscriptions or Travel features are built yet.
+ORBIT is a platform of independent, industry-specific business applications on shared infrastructure. The first application is **ORBIT Travel**. The current increment connects Supabase email authentication, private organisation workspaces, membership-based switching, and the platform security foundation. Travel operations and subscriptions are not implemented yet.
 
 ## Stack
 
@@ -41,7 +41,10 @@ Without them the app still runs and states that the backend is not configured. *
 
 1. Create a Supabase project (Free is fine for development) and copy its URL and anon key into `.env.local`.
 2. Install the Supabase CLI and Docker, then `supabase start` for a local stack, or `supabase link` for a hosted project.
-3. All schema changes go in `supabase/migrations/` as SQL files. There are no migrations yet.
+3. Apply the migration with `supabase db push` (or `supabase db reset` for a local development database). The migration creates the organisation and platform membership tables, audit log, RLS policies, and the `create_organisation` RPC.
+4. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` to `apps/web/.env.local`, then run `pnpm dev`. Sign-up and sign-in use Supabase Auth; organisation creation is performed by the authenticated database function.
+5. Platform administrators must be provisioned by a trusted database operator in `public.platform_memberships`. Organisation owners cannot grant platform roles.
+6. Run the tenant isolation SQL checks with `supabase test db` after starting the local Supabase stack.
 
 ## Hosting the static frontend (Hostinger)
 

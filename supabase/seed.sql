@@ -1,1 +1,1 @@
--- Local development seed data only. Intentionally empty: no tenant tables exist yet.
+-- Intentionally empty. Do not seed real users, platform administrators, or tenant data.
