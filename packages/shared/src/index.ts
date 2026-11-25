@@ -11,5 +11,10 @@ export const ROUTES = {
   onboarding: "/onboarding",
   dashboard: "/app",
   travel: "/app/travel",
+  travelEnquiries: "/app/travel/enquiries",
+  travelQuotations: "/app/travel/quotations",
+  travelQuotationNew: "/app/travel/quotations/new",
+  applications: "/app/applications",
+  organisationSettings: "/app/organisation",
   platformAdmin: "/platform-admin",
 } as const;

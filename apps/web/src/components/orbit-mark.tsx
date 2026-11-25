@@ -1,29 +1,31 @@
 export function OrbitMark({
   className,
-  animated = false,
+  animated: _animated = false,
 }: {
   className?: string;
   animated?: boolean;
 }) {
   return (
-    <svg viewBox="0 0 200 200" role="img" aria-label="ORBIT mark" className={className}>
-      <g transform="rotate(-25 100 100)">
+    <svg
+      viewBox="0 0 40 40"
+      role="img"
+      aria-label="ORBIT mark"
+      className={className}
+      data-animated={_animated || undefined}
+    >
+      <g transform="rotate(-35 20 20)">
         <ellipse
-          cx="100"
-          cy="100"
-          rx="82"
-          ry="38"
+          cx="20"
+          cy="20"
+          rx="15"
+          ry="7"
           fill="none"
           stroke="currentColor"
-          strokeWidth="6"
+          strokeWidth="2.5"
         />
       </g>
-      <g
-        className={animated ? "orbit-dot" : undefined}
-        transform={animated ? undefined : "rotate(-25 100 100)"}
-      >
-        <circle cx="182" cy="100" r="13" fill="var(--saffron)" />
-      </g>
+      <circle cx="20" cy="20" r="4.25" fill="none" stroke="currentColor" strokeWidth="1.4" />
+      <circle cx="33" cy="11" r="2.7" fill="#b8a4ff" />
     </svg>
   );
 }

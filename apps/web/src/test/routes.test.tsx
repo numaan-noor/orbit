@@ -30,7 +30,7 @@ describe("routes", () => {
   it("explains when Supabase is not configured during sign in", async () => {
     const user = userEvent.setup();
     renderAt("/auth");
-    await user.type(await screen.findByLabelText("Email address"), "traveller@example.test");
+    await user.type(await screen.findByLabelText("Work email"), "traveller@example.test");
     await user.type(screen.getByLabelText("Password"), "correct-horse-battery");
     await user.click(screen.getByRole("button", { name: "Sign in" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Supabase is not configured");

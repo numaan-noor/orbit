@@ -36,6 +36,23 @@ export const routes: RouteObject[] = [
             children: [
               { path: ROUTES.dashboard, ...page(() => import("@/routes/dashboard")) },
               { path: ROUTES.travel, ...page(() => import("@/features/travel/travel-home")) },
+              {
+                path: ROUTES.travelEnquiries,
+                ...page(() => import("@/features/travel/enquiries-page")),
+              },
+              {
+                path: ROUTES.travelQuotations,
+                ...page(() => import("@/features/travel/quotations-page")),
+              },
+              {
+                path: ROUTES.travelQuotationNew,
+                ...page(() => import("@/features/travel/quotation-builder-page")),
+              },
+              { path: ROUTES.applications, ...page(() => import("@/routes/applications")) },
+              {
+                path: ROUTES.organisationSettings,
+                ...page(() => import("@/routes/organisation-settings")),
+              },
             ],
           },
         ],

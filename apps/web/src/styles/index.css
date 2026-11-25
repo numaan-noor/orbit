@@ -1,26 +1,23 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
 @import "tailwindcss";
-@import "@fontsource-variable/bricolage-grotesque";
-@import "@fontsource-variable/schibsted-grotesk";
 
 :root {
-  --paper: #f2f5f6;
-  --ink: #0f2a33;
-  --dal: #14586b;
-  --saffron: #d99a1e;
-  --mist: #d7e1e4;
-  --background: var(--paper);
-  --foreground: var(--ink);
+  --ink: #171e30;
+  --violet: #7860db;
+  --lavender: #a58ade;
+  --background: #f7f8fc;
+  --foreground: #20283e;
   --card: #ffffff;
-  --card-foreground: var(--ink);
-  --primary: var(--dal);
+  --card-foreground: #20283e;
+  --primary: var(--violet);
   --primary-foreground: #ffffff;
-  --muted: #e6edef;
-  --muted-foreground: #4a636b;
-  --accent: var(--saffron);
-  --border: var(--mist);
-  --ring: var(--dal);
+  --muted: #f0eef6;
+  --muted-foreground: #647084;
+  --accent: #efebf8;
+  --border: #e6e8ef;
+  --ring: var(--violet);
   --destructive: #b3261e;
-  --radius: 0.5rem;
+  --radius: 0.75rem;
 }
 
 @theme inline {
@@ -37,9 +34,9 @@
   --color-ring: var(--ring);
   --color-destructive: var(--destructive);
   --color-ink: var(--ink);
-  --font-sans: "Schibsted Grotesk Variable", system-ui, sans-serif;
-  --font-display:
-    "Bricolage Grotesque Variable", "Schibsted Grotesk Variable", system-ui, sans-serif;
+  --color-violet: var(--violet);
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Inter", ui-sans-serif, system-ui, sans-serif;
   --radius-md: var(--radius);
 }
 
@@ -51,12 +48,13 @@
     background: var(--background);
     color: var(--foreground);
     font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss01";
   }
   h1,
   h2,
   h3 {
     font-family: var(--font-display);
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
   }
   :focus-visible {
     outline: 2px solid var(--ring);
@@ -64,17 +62,28 @@
   }
 }
 
-@keyframes orbit-spin {
-  to {
-    transform: rotate(360deg);
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
-.orbit-dot {
-  transform-origin: 100px 100px;
-  animation: orbit-spin 24s linear infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .orbit-dot {
-    animation: none;
+
+@media print {
+  body {
+    background: #fff !important;
+  }
+  .print-hide {
+    display: none !important;
+  }
+  .print-document {
+    max-width: none !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
   }
 }

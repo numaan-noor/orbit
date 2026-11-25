@@ -1,24 +1,41 @@
 import { useState } from "react";
-import { ORBIT_BRAND, ROUTES } from "@orbit/shared";
-import { LayoutDashboard, LogOut, Plane } from "lucide-react";
-import { Link, Navigate, NavLink, Outlet } from "react-router-dom";
+import { LayoutDashboard, LogOut, Menu, Plane, Settings2, X } from "lucide-react";
+import { Link, Navigate, NavLink, Outlet, useLocation } from "react-router-dom";
 import { ErrorState, LoadingState } from "@/components/page-state";
 import { OrbitMark } from "@/components/orbit-mark";
-import { Button } from "@/components/ui/button";
 import { useAuth } from "@/features/auth/auth-context";
 import { useOrganisations } from "@/features/organisations/organisation-context";
 import { cn } from "@/lib/utils";
+import { ROUTES } from "@orbit/shared";
 
-const nav = [
-  { to: ROUTES.dashboard, label: "Applications", icon: LayoutDashboard, end: true },
-  { to: ROUTES.travel, label: "ORBIT Travel", icon: Plane, end: false },
+const workspaceNav = [
+  { to: ROUTES.dashboard, label: "Overview", icon: LayoutDashboard, end: true },
+  { to: ROUTES.applications, label: "Applications", icon: Settings2, end: true },
 ];
+const travelNav = [
+  { to: ROUTES.travel, label: "Dashboard", icon: LayoutDashboard, end: true },
+  { to: ROUTES.travelEnquiries, label: "Enquiries", icon: LayoutDashboard, end: true },
+  { to: ROUTES.travelQuotations, label: "Quotations", icon: Plane, end: true },
+];
+
+function navigationClass(active: boolean, selected = false) {
+  return cn(
+    "mb-1 flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-sm transition-colors",
+    selected
+      ? "bg-[#a58ade] font-semibold text-[#1d1533]"
+      : active
+        ? "bg-[#303448] text-white"
+        : "text-slate-300 hover:bg-white/5 hover:text-white",
+  );
+}
 
 export function AppLayout() {
   const { signOut, user } = useAuth();
   const { memberships, activeOrganisation, setActiveOrganisationId, loading, error, refresh } =
     useOrganisations();
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
+  const location = useLocation();
 
   if (loading) return <LoadingState label="Loading your workspaces" />;
   if (error)
@@ -32,94 +49,199 @@ export function AppLayout() {
   if (memberships.length === 0) return <Navigate to={ROUTES.onboarding} replace />;
   if (!activeOrganisation) return <LoadingState label="Selecting your workspace" />;
 
+  const isTravelRoute =
+    location.pathname === ROUTES.travel || location.pathname.startsWith(`${ROUTES.travel}/`);
+  const pageTitle =
+    location.pathname === ROUTES.travelQuotationNew
+      ? "Quotation builder"
+      : location.pathname === ROUTES.travel
+        ? "Dashboard"
+        : location.pathname === ROUTES.travelEnquiries
+          ? "Enquiries"
+          : location.pathname.startsWith(ROUTES.travelQuotations)
+            ? "Quotations"
+            : location.pathname === ROUTES.applications
+              ? "Applications"
+              : location.pathname === ROUTES.organisationSettings
+                ? "Organisation"
+                : "Overview";
+
   return (
-    <div className="flex min-h-screen flex-col md:flex-row">
-      <aside className="flex flex-col border-b bg-ink text-white md:w-64 md:border-b-0">
-        <Link to={ROUTES.dashboard} className="flex h-16 items-center gap-2 px-5">
-          <OrbitMark className="size-8 text-white" />
-          <span className="font-display text-xl font-bold">{ORBIT_BRAND.name}</span>
-        </Link>
-        <div className="px-3 pb-4">
-          <label
-            className="mb-1 block text-xs font-medium uppercase tracking-wide text-white/60"
-            htmlFor="organisation-switcher"
-          >
-            Workspace
-          </label>
-          <select
-            id="organisation-switcher"
-            aria-label="Switch organisation"
-            className="h-10 w-full rounded-md border border-white/20 bg-white/10 px-2 text-sm text-white"
-            value={activeOrganisation.id}
-            onChange={(event) => setActiveOrganisationId(event.target.value)}
-          >
-            {memberships.map(({ organisation_id, organisations }) => (
-              <option className="text-ink" value={organisation_id} key={organisation_id}>
-                {organisations.name}
-              </option>
-            ))}
-          </select>
-          <Link
-            className="mt-2 inline-block text-xs text-white/70 underline hover:text-white"
-            to={ROUTES.onboarding}
-          >
-            Create another workspace
+    <div className="min-h-screen bg-background text-foreground">
+      {mobileOpen && (
+        <button
+          className="fixed inset-0 z-30 bg-slate-950/40 lg:hidden"
+          aria-label="Close navigation"
+          onClick={() => setMobileOpen(false)}
+        />
+      )}
+      <aside
+        className={cn(
+          "print-hide fixed inset-y-0 left-0 z-40 flex w-[238px] flex-col bg-ink text-slate-300 transition-transform duration-200 lg:translate-x-0",
+          mobileOpen ? "translate-x-0" : "-translate-x-full",
+        )}
+      >
+        <div className="flex h-[86px] items-center px-7">
+          <Link to={ROUTES.dashboard} className="flex items-center gap-2.5 text-white">
+            <OrbitMark className="size-8" />
+            <span className="text-[25px] font-semibold tracking-[.15em]">ORBIT</span>
           </Link>
+          <button
+            className="ml-auto flex h-10 w-10 items-center justify-center lg:hidden"
+            aria-label="Close navigation"
+            onClick={() => setMobileOpen(false)}
+          >
+            <X className="size-5" />
+          </button>
         </div>
-        <nav
-          aria-label="Applications"
-          className="flex gap-1 overflow-x-auto px-2 pb-2 md:flex-col md:pb-0"
-        >
-          {nav.map(({ to, label, icon: Icon, end }) => (
+
+        <div className="px-4">
+          <label className="sr-only" htmlFor="organisation-switcher">
+            Switch organisation
+          </label>
+          <div className="mb-7 flex min-h-16 items-center gap-3 rounded-lg border border-[#363c50] bg-[#232a3d] px-3">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#e8e0fb] text-sm font-semibold text-[#665092]">
+              {activeOrganisation.name.slice(0, 2).toUpperCase()}
+            </span>
+            <select
+              id="organisation-switcher"
+              aria-label="Switch organisation"
+              className="min-w-0 flex-1 appearance-none bg-transparent text-sm font-medium text-white outline-none"
+              value={activeOrganisation.id}
+              onChange={(event) => {
+                setActiveOrganisationId(event.target.value);
+                setMobileOpen(false);
+              }}
+            >
+              {memberships.map(({ organisation_id, organisations }) => (
+                <option className="text-ink" value={organisation_id} key={organisation_id}>
+                  {organisations.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <nav aria-label="Workspace navigation" className="px-4">
+          <p className="mb-3 px-3 text-xs font-medium tracking-widest text-slate-400">WORKSPACE</p>
+          {workspaceNav.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
               to={to}
               end={end}
-              className={({ isActive }) =>
-                cn(
-                  "flex items-center gap-2 rounded-md px-3 py-2 text-sm whitespace-nowrap hover:bg-white/10",
-                  isActive && "bg-white/15 font-medium",
-                )
-              }
+              onClick={() => setMobileOpen(false)}
+              className={({ isActive }) => navigationClass(isActive)}
             >
-              <Icon className="size-4" aria-hidden /> {label}
+              <Icon className="size-[18px]" aria-hidden /> {label}
             </NavLink>
           ))}
         </nav>
-        <div className="mt-auto border-t border-white/15 p-3">
-          <p className="truncate px-2 pb-2 text-xs text-white/65">{user?.email}</p>
+
+        <div className="mx-6 my-6 border-t border-[#32384a]" />
+        <nav aria-label="ORBIT Travel" className="px-4">
+          <div className="mb-3 flex items-center gap-2 px-3 text-xs font-medium tracking-widest text-slate-400">
+            <Plane className="size-3.5 text-[#c9b8ff]" aria-hidden /> ORBIT TRAVEL
+          </div>
+          {travelNav.map(({ to, label, icon: Icon, end }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              onClick={() => setMobileOpen(false)}
+              className={({ isActive }) => navigationClass(isActive, isActive)}
+            >
+              <Icon className="size-[18px]" aria-hidden /> {label}
+            </NavLink>
+          ))}
+        </nav>
+
+        <div className="mt-auto px-4 pb-4">
+          <div className="mb-4 rounded-lg border border-[#3b3e58] bg-[#252b40] p-4">
+            <span className="mb-2 flex items-center gap-2 text-sm font-medium text-white">
+              <span className="size-2 rounded-full bg-[#b8a4ff]" /> Built for your next chapter
+            </span>
+            <p className="text-xs leading-5 text-slate-300">One workspace. More possibilities.</p>
+            <Link
+              to={ROUTES.applications}
+              onClick={() => setMobileOpen(false)}
+              className="mt-3 inline-flex min-h-9 items-center gap-2 text-xs font-medium text-[#d0bfff]"
+            >
+              Explore applications <span aria-hidden>→</span>
+            </Link>
+          </div>
+          <NavLink
+            to={ROUTES.organisationSettings}
+            onClick={() => setMobileOpen(false)}
+            className={({ isActive }) => navigationClass(isActive)}
+          >
+            <Settings2 className="size-[18px]" aria-hidden /> Organisation settings
+          </NavLink>
+        </div>
+
+        <div className="border-t border-[#32384a] px-4 py-3">
           {signOutError && (
             <p role="alert" className="px-2 pb-2 text-xs text-red-200">
               {signOutError}
             </p>
           )}
-          <Button
-            variant="ghost"
-            className="w-full justify-start text-white hover:bg-white/10 hover:text-white"
-            onClick={() =>
-              void signOut().catch((cause: unknown) =>
-                setSignOutError(cause instanceof Error ? cause.message : "Could not sign out."),
-              )
-            }
-          >
-            <LogOut className="size-4" aria-hidden /> Sign out
-          </Button>
+          <div className="flex items-center gap-3 px-2">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#cfc5b7] text-xs font-semibold text-[#38322c]">
+              {(user?.email?.[0] ?? "O").toUpperCase()}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium text-white">{user?.email}</span>
+              <span className="block pt-0.5 text-xs capitalize text-slate-400">
+                {
+                  memberships.find(
+                    ({ organisation_id }) => organisation_id === activeOrganisation.id,
+                  )?.role
+                }
+              </span>
+            </span>
+            <button
+              className="flex size-10 items-center justify-center rounded-md text-slate-300 hover:bg-white/10 hover:text-white"
+              aria-label="Sign out"
+              onClick={() =>
+                void signOut().catch((cause: unknown) =>
+                  setSignOutError(cause instanceof Error ? cause.message : "Could not sign out."),
+                )
+              }
+            >
+              <LogOut className="size-4" aria-hidden />
+            </button>
+          </div>
         </div>
       </aside>
-      <div className="min-w-0 flex-1">
-        <header className="flex h-16 items-center justify-between border-b bg-card px-4 sm:px-8">
-          <div>
-            <p className="text-xs text-muted-foreground">Workspace</p>
-            <p className="font-semibold">{activeOrganisation.name}</p>
+
+      <div className="min-w-0 lg:ml-[238px]">
+        <header className="print-hide flex h-[72px] items-center justify-between gap-4 border-b border-[#e6e8ef] bg-white px-5 lg:px-8">
+          <div className="flex min-w-0 items-center gap-3 text-sm">
+            <button
+              className="flex size-10 shrink-0 items-center justify-center rounded-md text-slate-600 hover:bg-slate-50 lg:hidden"
+              aria-label="Open navigation"
+              onClick={() => setMobileOpen(true)}
+            >
+              <Menu className="size-5" aria-hidden />
+            </button>
+            <span className="hidden text-slate-500 sm:inline">
+              {isTravelRoute ? "ORBIT Travel" : "Workspace"}
+            </span>
+            <span className="hidden text-slate-400 sm:inline" aria-hidden>
+              ›
+            </span>
+            <span className="truncate font-medium">{pageTitle}</span>
           </div>
-          <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium capitalize">
-            {
-              memberships.find(({ organisation_id }) => organisation_id === activeOrganisation.id)
-                ?.role
-            }
-          </span>
+          <div className="flex shrink-0 items-center gap-3">
+            <span className="hidden items-center gap-2 rounded-full border border-emerald-100 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800 sm:flex">
+              <span className="size-1.5 rounded-full bg-emerald-600" /> Workspace active
+            </span>
+            <span className="hidden h-7 border-l border-slate-200 sm:block" />
+            <span className="max-w-40 truncate text-xs text-slate-500 sm:text-sm">
+              {activeOrganisation.name}
+            </span>
+          </div>
         </header>
-        <main className="mx-auto max-w-6xl p-4 sm:p-8">
+        <main className="min-h-[calc(100vh-72px)] min-w-0 p-5 lg:px-8 lg:py-7 xl:px-9">
           <Outlet />
         </main>
       </div>
