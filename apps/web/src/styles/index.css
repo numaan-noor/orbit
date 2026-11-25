@@ -1,0 +1,80 @@
+@import "tailwindcss";
+@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource-variable/schibsted-grotesk";
+
+:root {
+  --paper: #f2f5f6;
+  --ink: #0f2a33;
+  --dal: #14586b;
+  --saffron: #d99a1e;
+  --mist: #d7e1e4;
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --card: #ffffff;
+  --card-foreground: var(--ink);
+  --primary: var(--dal);
+  --primary-foreground: #ffffff;
+  --muted: #e6edef;
+  --muted-foreground: #4a636b;
+  --accent: var(--saffron);
+  --border: var(--mist);
+  --ring: var(--dal);
+  --destructive: #b3261e;
+  --radius: 0.5rem;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-border: var(--border);
+  --color-ring: var(--ring);
+  --color-destructive: var(--destructive);
+  --color-ink: var(--ink);
+  --font-sans: "Schibsted Grotesk Variable", system-ui, sans-serif;
+  --font-display:
+    "Bricolage Grotesque Variable", "Schibsted Grotesk Variable", system-ui, sans-serif;
+  --radius-md: var(--radius);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@keyframes orbit-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.orbit-dot {
+  transform-origin: 100px 100px;
+  animation: orbit-spin 24s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .orbit-dot {
+    animation: none;
+  }
+}

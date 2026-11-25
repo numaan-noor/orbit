@@ -1,0 +1,57 @@
+# ORBIT
+
+**One world. Every business.** — by Codestack Software Solutions
+
+ORBIT is a platform of independent, industry-specific business applications on shared infrastructure. The first application is **ORBIT Travel**. This repository currently holds the technical foundation only: a working app shell, tooling and an empty Supabase project. No authentication, tenancy, subscriptions or Travel features are built yet.
+
+## Stack
+
+React, TypeScript, Vite, Tailwind CSS v4, shadcn/ui-style components, React Router, TanStack Query, React Hook Form, Zod, Lucide. Backend: Supabase (Postgres, Auth, RLS, Storage, Edge Functions). Tooling: pnpm, ESLint, Prettier, Vitest, Playwright.
+
+## Getting started
+
+Requirements: Node 20+, pnpm 10+.
+
+```bash
+pnpm install
+cp .env.example apps/web/.env.local   # then fill in values (optional for the shell)
+pnpm dev                               # http://localhost:5173
+```
+
+| Command                                              | Purpose                                                                        |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `pnpm dev`                                           | Start the web app                                                              |
+| `pnpm build`                                         | Typecheck and build to `apps/web/dist`                                         |
+| `pnpm typecheck` / `pnpm lint` / `pnpm format:check` | Static checks                                                                  |
+| `pnpm test`                                          | Unit tests (Vitest)                                                            |
+| `pnpm test:e2e`                                      | Playwright smoke test (run `pnpm exec playwright install chromium` once first) |
+
+## Environment variables
+
+Set in `apps/web/.env.local` (never committed):
+
+| Variable                 | Notes                            |
+| ------------------------ | -------------------------------- |
+| `VITE_SUPABASE_URL`      | Project URL from Supabase        |
+| `VITE_SUPABASE_ANON_KEY` | Public anon/publishable key only |
+
+Without them the app still runs and states that the backend is not configured. **Never** put the service-role key in any `VITE_*` variable or in frontend code.
+
+## Supabase setup (still to do)
+
+1. Create a Supabase project (Free is fine for development) and copy its URL and anon key into `.env.local`.
+2. Install the Supabase CLI and Docker, then `supabase start` for a local stack, or `supabase link` for a hosted project.
+3. All schema changes go in `supabase/migrations/` as SQL files. There are no migrations yet.
+
+## Hosting the static frontend (Hostinger)
+
+Upload the contents of `apps/web/dist` to the site root. `public/.htaccess` provides the single-page-app fallback on Apache. The backend is Supabase, not Hostinger.
+
+## Layout
+
+```
+apps/web          React app (routes, layouts, features/*, components/ui)
+packages/shared   Brand constants and route paths shared across the repo
+supabase          config.jsonc, migrations/, functions/, seed.sql
+tests/e2e         Playwright tests
+```

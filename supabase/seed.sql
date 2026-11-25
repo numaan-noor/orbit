@@ -1,0 +1,1 @@
+-- Local development seed data only. Intentionally empty: no tenant tables exist yet.
