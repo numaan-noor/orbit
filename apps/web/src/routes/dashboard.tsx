@@ -1,4 +1,4 @@
-import { ArrowRight, Boxes, Plane, ShieldCheck } from "lucide-react";
+import { ArrowRight, Boxes, BriefcaseBusiness, Plane, ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ErrorState, LoadingState } from "@/components/page-state";
@@ -100,8 +100,9 @@ export default function Dashboard() {
           <div className="grid gap-5 md:grid-cols-2">
             {apps.map(({ id, status, applications: app }) => {
               const isTravel = app.slug === "travel";
-              const href = isTravel ? ROUTES.travel : ROUTES.applications;
-              const Icon = isTravel ? Plane : Boxes;
+              const isCrm = app.slug === "crm";
+              const href = isTravel ? ROUTES.travel : isCrm ? ROUTES.crm : ROUTES.applications;
+              const Icon = isTravel ? Plane : isCrm ? BriefcaseBusiness : Boxes;
               return (
                 <Card key={id} className="rounded-xl border-[#e6e8ef]">
                   <CardHeader className="flex flex-row items-center gap-4 p-6 pb-3">

@@ -1,4 +1,4 @@
-import { Check, Plane } from "lucide-react";
+import { BriefcaseBusiness, Check, Plane } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -109,17 +109,13 @@ export default function Onboarding() {
         <CardContent className="p-0">
           <form onSubmit={finish}>
             <h2 className="text-xl font-semibold">
-              {
-                ["Your organisation", "Choose your first application", "Your workspace is ready"][
-                  step - 1
-                ]
-              }
+              {["Your organisation", "Included applications", "Your workspace is ready"][step - 1]}
             </h2>
             <p className="mb-7 mt-2 text-sm text-slate-600">
               {
                 [
                   "The place where your business comes together.",
-                  "Start with the application built for your business.",
+                  "Your workspace starts with ORBIT Travel and ORBIT CRM enabled.",
                   "Review the details, then open your workspace.",
                 ][step - 1]
               }
@@ -169,20 +165,33 @@ export default function Onboarding() {
             )}
 
             {step === 2 && (
-              <div className="flex items-center gap-4 rounded-xl border-2 border-violet-500 bg-violet-50 p-5">
-                <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-violet-200 text-violet-800">
-                  <Plane className="size-6" aria-hidden />
-                </span>
-                <div>
-                  <h3 className="font-semibold">ORBIT Travel</h3>
-                  <p className="mt-1 text-sm leading-6 text-slate-600">
-                    Manage enquiries and create professional quotations.
-                  </p>
-                  <p className="mt-2 text-xs font-medium text-violet-800">
-                    Selected · Available now
-                  </p>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="flex items-start gap-4 rounded-xl border-2 border-violet-500 bg-violet-50 p-5">
+                  <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-violet-200 text-violet-800">
+                    <Plane className="size-6" aria-hidden />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="font-semibold">ORBIT Travel</h3>
+                    <p className="mt-1 text-sm leading-6 text-slate-600">
+                      Manage enquiries, itineraries and travel quotations.
+                    </p>
+                    <p className="mt-2 text-xs font-medium text-violet-800">Included · Active</p>
+                  </div>
+                  <Check className="size-5 shrink-0 text-violet-700" aria-hidden />
                 </div>
-                <Check className="ml-auto size-5 text-violet-700" aria-hidden />
+                <div className="flex items-start gap-4 rounded-xl border-2 border-violet-500 bg-violet-50 p-5">
+                  <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-violet-200 text-violet-800">
+                    <BriefcaseBusiness className="size-6" aria-hidden />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="font-semibold">ORBIT CRM</h3>
+                    <p className="mt-1 text-sm leading-6 text-slate-600">
+                      Manage leads, accounts, pipelines, quotes, orders and support.
+                    </p>
+                    <p className="mt-2 text-xs font-medium text-violet-800">Included · Active</p>
+                  </div>
+                  <Check className="size-5 shrink-0 text-violet-700" aria-hidden />
+                </div>
               </div>
             )}
 
@@ -197,11 +206,11 @@ export default function Onboarding() {
                   <span className="font-medium">orbit.app/{slug}</span>
                 </div>
                 <div className="flex justify-between gap-4">
-                  <span className="text-slate-500">Application</span>
-                  <span className="font-medium">ORBIT Travel</span>
+                  <span className="text-slate-500">Applications</span>
+                  <span className="font-medium">ORBIT Travel, ORBIT CRM</span>
                 </div>
                 <p className="border-t border-slate-200 pt-4 leading-6 text-slate-600">
-                  You’ll be the owner of this private workspace. Your application is enabled when
+                  You’ll be the owner of this private workspace. Both applications are enabled when
                   the workspace is created.
                 </p>
               </div>
@@ -225,7 +234,7 @@ export default function Onboarding() {
                 Back
               </Button>
               <Button type="submit" disabled={submitting}>
-                {submitting ? "Creating workspace…" : step === 3 ? "Open ORBIT Travel" : "Continue"}
+                {submitting ? "Creating workspace…" : step === 3 ? "Open workspace" : "Continue"}
                 {step === 3 && <span aria-hidden>→</span>}
               </Button>
             </div>

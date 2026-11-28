@@ -1,4 +1,4 @@
-import { ArrowRight, Boxes, Plane } from "lucide-react";
+import { ArrowRight, Boxes, BriefcaseBusiness, Plane } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ErrorState, LoadingState } from "@/components/page-state";
@@ -43,7 +43,9 @@ export default function Applications() {
           {catalog.data.map((app) => {
             const enabled = activeIds.has(app.id);
             const isTravel = app.slug === "travel";
-            const Icon = isTravel ? Plane : Boxes;
+            const isCrm = app.slug === "crm";
+            const Icon = isTravel ? Plane : isCrm ? BriefcaseBusiness : Boxes;
+            const href = isTravel ? ROUTES.travel : isCrm ? ROUTES.crm : undefined;
             return (
               <Card key={app.id} className="rounded-xl border-[#e6e8ef]">
                 <CardHeader className="flex flex-row items-start justify-between gap-3 p-6 pb-2">
@@ -68,9 +70,9 @@ export default function Applications() {
                     <Icon className="size-8" aria-hidden />
                   </span>
                   <p className="min-h-12 text-sm leading-6 text-slate-600">{app.description}</p>
-                  {enabled && isTravel ? (
+                  {enabled && href ? (
                     <Link
-                      to={ROUTES.travel}
+                      to={href}
                       className="mt-5 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-violet-700"
                     >
                       Open application <ArrowRight className="size-4" aria-hidden />
