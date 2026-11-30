@@ -1,6 +1,6 @@
 begin;
 set local search_path = public, extensions;
-select plan(244);
+select plan(290);
 create or replace function public.test_affected_rows(statement text) returns integer
 language plpgsql as $$ declare affected integer; begin execute statement; get diagnostics affected = row_count; return affected; end $$;
 
@@ -493,6 +493,201 @@ select is(private.crm_storage_record_access('10000000-0000-4000-8000-00000000001
 update public.crm_territories set is_active=false where id='10000000-0000-4000-8000-000000000098';
 select throws_ok($$update public.crm_leads set territory_id='10000000-0000-4000-8000-000000000098' where id='10000000-0000-4000-8000-000000000033'$$,'23514',null,'inactive sales territories cannot be manually assigned');
 select is((public.create_organisation('Onboarded Org', 'onboarded-org-test')).slug,'onboarded-org-test','authenticated onboarding creates an organisation idempotently without provisioning duplicates');
+
+-- Subscriptions, entitlements, platform isolation, and member invitations
+reset role;
+insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at)
+values
+  ('30000000-0000-4000-8000-000000000004', 'authenticated', 'authenticated', 'platform-op@example.test', '', now(), now(), now()),
+  ('40000000-0000-4000-8000-000000000005', 'authenticated', 'authenticated', 'invited-rep@example.test', '', now(), now(), now())
+on conflict (id) do nothing;
+insert into public.platform_memberships (user_id, role)
+values ('30000000-0000-4000-8000-000000000004', 'platform_admin')
+on conflict (user_id) do nothing;
+
+set local role authenticated;
+select set_config('request.jwt.claim.role', 'authenticated', true);
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+select is((public.get_organisation_entitlements('10000000-0000-4000-8000-000000000010') ->> 'plan_code'), 'foundation', 'new organisations receive the configurable foundation default subscription');
+
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
+select throws_ok($$select public.set_organisation_application_status('10000000-0000-4000-8000-000000000010', (select id from public.applications where slug = 'travel'), 'suspended')$$, '42501', null, 'non-admin members cannot toggle organisation application activation');
+
+select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000002', true);
+select throws_ok($$select public.platform_upsert_plan('rogue', 'Rogue', '', 0, 'INR', '{"applications":["travel"]}'::jsonb, true, false)$$, '42501', null, 'organisation owners cannot upsert platform subscription plans');
+select throws_ok($$select public.platform_assign_organisation_subscription('10000000-0000-4000-8000-000000000010', (select id from public.platform_plans where code = 'scale'), 'active', '{}'::jsonb, 'manual')$$, '42501', null, 'organisation owners cannot assign subscriptions across tenants');
+select throws_ok($$select public.platform_list_audit_events(10)$$, '42501', null, 'organisation owners cannot query platform-wide audit events');
+
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+select throws_ok($$insert into public.platform_memberships(user_id, role) values ('10000000-0000-4000-8000-000000000001', 'platform_admin')$$, '42501', null, 'organisation owners cannot grant themselves platform roles');
+
+select set_config('request.jwt.claim.sub', '30000000-0000-4000-8000-000000000004', true);
+select is((public.platform_upsert_plan('custom_agency', 'Custom Agency', 'Tiered plan', 2500, 'INR', '{"applications":["travel"],"max_members":20,"travel_bookings":true,"travel_suppliers":true}'::jsonb, true, false)).code, 'custom_agency', 'platform admin can configure subscription plans and entitlements');
+select is((public.platform_assign_organisation_subscription('10000000-0000-4000-8000-000000000010', (select id from public.platform_plans where code = 'custom_agency'), 'suspended', '{}'::jsonb, 'manual')).status, 'suspended', 'platform admin can suspend an organisation subscription');
+
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+select throws_ok($$select public.set_organisation_application_status('10000000-0000-4000-8000-000000000010', (select id from public.applications where slug = 'crm'), 'active')$$, '42501', null, 'suspended organisation subscriptions block enabling applications');
+
+select set_config('request.jwt.claim.sub', '30000000-0000-4000-8000-000000000004', true);
+select set_config('orbit.test_restored', (public.platform_assign_organisation_subscription('10000000-0000-4000-8000-000000000010', (select id from public.platform_plans where code = 'foundation'), 'active', '{}'::jsonb, 'manual')).status, true);
+
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+select is((public.set_organisation_application_status('10000000-0000-4000-8000-000000000010', (select id from public.applications where slug = 'travel'), 'active')).status, 'active', 'organisation owner can activate entitled travel application');
+
+do $$
+declare
+  inv_row public.organisation_invitations;
+begin
+  inv_row := public.create_organisation_invitation('10000000-0000-4000-8000-000000000010', 'invited-rep@example.test', 'employee');
+  perform set_config('orbit.test_invite_token', inv_row.invite_token::text, true);
+  perform set_config('orbit.test_invite_status', inv_row.status, true);
+end;
+$$;
+select is(current_setting('orbit.test_invite_status'), 'pending', 'organisation owner can create pending member invitations');
+
+select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000002', true);
+select throws_ok($$select public.accept_organisation_invitation(current_setting('orbit.test_invite_token')::uuid)$$, '42501', null, 'invitations cannot be accepted by a different user email');
+select is((select count(*)::integer from public.organisation_invitations where organisation_id = '10000000-0000-4000-8000-000000000010'), 0, 'other organisations cannot read tenant invitations');
+
+select set_config('request.jwt.claim.sub', '40000000-0000-4000-8000-000000000005', true);
+select is((public.accept_organisation_invitation(current_setting('orbit.test_invite_token')::uuid)).role, 'employee', 'matching invited user can accept invitation to join workspace');
+select throws_ok($$select public.update_organisation_member_role('10000000-0000-4000-8000-000000000010', '10000000-0000-4000-8000-000000000003', 'admin')$$, '42501', null, 'ordinary employees cannot change workspace member roles');
+
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+select throws_ok($$select public.update_organisation_member_role('10000000-0000-4000-8000-000000000010', '10000000-0000-4000-8000-000000000001', 'admin')$$, '23514', null, 'the sole organisation owner cannot be demoted');
+select lives_ok($$select public.remove_organisation_member('10000000-0000-4000-8000-000000000010', '40000000-0000-4000-8000-000000000005')$$, 'organisation owner can remove non-owner members');
+
+select set_config('request.jwt.claim.sub', '30000000-0000-4000-8000-000000000004', true);
+select ok((select count(*) >= 2 from public.platform_list_organisations()), 'platform admin can list platform organisations and subscriptions');
+select is((public.platform_set_application_availability((select id from public.applications where slug = 'crm'), false)).is_available, false, 'platform admin can toggle application catalogue availability');
+select set_config('orbit.test_crm_restored', (public.platform_set_application_availability((select id from public.applications where slug = 'crm'), true)).is_available::text, true);
+select is((select count(*)::integer from public.travel_enquiries where organisation_id = '10000000-0000-4000-8000-000000000010'), 0, 'platform administrators without tenant membership cannot read tenant travel data');
+
+-- Travel customers, suppliers, bookings, lifecycle transitions & payment recalculation
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+insert into public.travel_suppliers (id, organisation_id, name, supplier_type, status, contact_name, contact_email, country, city, created_by)
+values
+  ('10000000-0000-4000-8000-000000000201', '10000000-0000-4000-8000-000000000010', 'Himalayan Retreat', 'hotel', 'active', 'Aarav', 'res@retreat.example.test', 'India', 'Srinagar', '10000000-0000-4000-8000-000000000001'),
+  ('10000000-0000-4000-8000-000000000202', '10000000-0000-4000-8000-000000000010', 'Archived Transfers', 'transport', 'inactive', 'Old Ops', 'old@transfers.example.test', 'India', 'Leh', '10000000-0000-4000-8000-000000000001');
+select ok(exists(select 1 from public.travel_suppliers where id = '10000000-0000-4000-8000-000000000201'), 'organisation members can create travel suppliers');
+
+select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000002', true);
+select is((select count(*)::integer from public.travel_suppliers where organisation_id = '10000000-0000-4000-8000-000000000010'), 0, 'other organisations cannot view tenant travel suppliers');
+select throws_ok($$insert into public.travel_suppliers(organisation_id, name, supplier_type, created_by) values ('10000000-0000-4000-8000-000000000010', 'Cross Supplier', 'hotel', '20000000-0000-4000-8000-000000000002')$$, '42501', null, 'other organisations cannot insert tenant travel suppliers');
+
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+do $$
+declare
+  b_row public.travel_bookings;
+begin
+  b_row := public.create_travel_booking(
+    '10000000-0000-4000-8000-000000000010',
+    '10000000-0000-4000-8000-000000000011',
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    2,
+    'INR',
+    75000,
+    '10000000-0000-4000-8000-000000000201',
+    'Booking created from pgTAP verification'
+  );
+  perform set_config('orbit.test_booking_id', b_row.id::text, true);
+  perform set_config('orbit.test_customer_id', b_row.customer_id::text, true);
+  perform set_config('orbit.test_booking_status', b_row.status, true);
+end;
+$$;
+select is(current_setting('orbit.test_booking_status'), 'pending', 'creating a travel booking from an enquiry starts in pending status');
+select throws_ok($$select public.transition_travel_booking_status('10000000-0000-4000-8000-000000000010', current_setting('orbit.test_booking_id')::uuid, 'completed', null)$$, '22023', null, 'bookings cannot skip intermediate lifecycle states');
+select is((public.transition_travel_booking_status('10000000-0000-4000-8000-000000000010', current_setting('orbit.test_booking_id')::uuid, 'confirmed', null)).status, 'confirmed', 'booking owner can confirm a pending booking');
+
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
+select throws_ok($$select public.transition_travel_booking_status('10000000-0000-4000-8000-000000000010', current_setting('orbit.test_booking_id')::uuid, 'in_progress', null)$$, '42501', null, 'other non-admin employees cannot transition someone elses booking');
+
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+select throws_ok($$insert into public.travel_booking_suppliers(organisation_id, booking_id, supplier_id, service_description, created_by) values ('10000000-0000-4000-8000-000000000010', current_setting('orbit.test_booking_id')::uuid, '10000000-0000-4000-8000-000000000202', 'Inactive supplier test', '10000000-0000-4000-8000-000000000001')$$, '23514', null, 'inactive suppliers cannot be allocated to travel bookings');
+select throws_ok($$insert into public.travel_booking_payments(organisation_id, booking_id, amount, currency, payment_method, created_by) values ('10000000-0000-4000-8000-000000000010', current_setting('orbit.test_booking_id')::uuid, 5000, 'INR', 'upi', '10000000-0000-4000-8000-000000000001')$$, '42501', null, 'direct client inserts into booking payments are blocked');
+select throws_ok($$select public.record_travel_booking_payment('10000000-0000-4000-8000-000000000010', current_setting('orbit.test_booking_id')::uuid, 5000, 'USD', 'card')$$, '22023', null, 'payments must match the booking currency');
+
+do $$
+declare
+  pay_row public.travel_booking_payments;
+begin
+  pay_row := public.record_travel_booking_payment(
+    '10000000-0000-4000-8000-000000000010',
+    current_setting('orbit.test_booking_id')::uuid,
+    25000,
+    'INR',
+    'bank_transfer',
+    'recorded',
+    'UTR-PGTAP-1'
+  );
+  perform set_config('orbit.test_payment_id', pay_row.id::text, true);
+end;
+$$;
+select is((select paid_amount from public.travel_bookings where id = current_setting('orbit.test_booking_id')::uuid), 25000.00::numeric(12, 2), 'recording a travel payment updates booking paid_amount server-side');
+select set_config('orbit.test_refund_status', (public.update_travel_payment_status('10000000-0000-4000-8000-000000000010', current_setting('orbit.test_payment_id')::uuid, 'refunded')).status, true);
+select is((select paid_amount from public.travel_bookings where id = current_setting('orbit.test_booking_id')::uuid), 0.00::numeric(12, 2), 'refunding a travel payment recalculates booking paid_amount back to zero');
+
+do $$
+declare
+  b_cancelled public.travel_bookings;
+begin
+  b_cancelled := public.create_travel_booking(
+    '10000000-0000-4000-8000-000000000010',
+    null,
+    null,
+    current_setting('orbit.test_customer_id')::uuid,
+    null,
+    null,
+    null,
+    'Goa',
+    current_date + 40,
+    current_date + 44,
+    2,
+    'INR',
+    30000,
+    null,
+    'Booking to cancel'
+  );
+  b_cancelled := public.transition_travel_booking_status('10000000-0000-4000-8000-000000000010', b_cancelled.id, 'cancelled', 'Client rescheduled');
+  perform set_config('orbit.test_cancelled_booking_id', b_cancelled.id::text, true);
+end;
+$$;
+select throws_ok($$select public.record_travel_booking_payment('10000000-0000-4000-8000-000000000010', current_setting('orbit.test_cancelled_booking_id')::uuid, 1000, 'INR', 'upi')$$, '22023', null, 'cancelled bookings reject new payments');
+select throws_ok($$delete from public.travel_customers where id = current_setting('orbit.test_customer_id')::uuid$$, '23503', null, 'travel customers linked to existing bookings cannot be deleted');
+
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
+select is((public.get_travel_dashboard_summary('10000000-0000-4000-8000-000000000010', 'month') -> 'admin_financials'), 'null'::jsonb, 'non-admin travel members receive null admin_financials in dashboard summary');
+
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+select ok((public.get_travel_dashboard_summary('10000000-0000-4000-8000-000000000010', 'month') ->> 'bookings_active')::integer >= 1 and (public.get_travel_dashboard_summary('10000000-0000-4000-8000-000000000010', 'month') -> 'admin_financials') is not null, 'organisation admins receive active booking totals and admin_financials summary');
+
+-- Corrected booking_supplier split RLS policies & suspended ORBIT Travel guards
+insert into public.travel_suppliers (id, organisation_id, name, supplier_type, status, contact_name, contact_email, country, city, created_by)
+values
+  ('10000000-0000-4000-8000-000000000203', '10000000-0000-4000-8000-000000000010', 'Mountain Lodge', 'hotel', 'active', 'Kiran', 'lodge@example.test', 'India', 'Manali', '10000000-0000-4000-8000-000000000001');
+
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
+select throws_ok($$insert into public.travel_booking_suppliers(organisation_id, booking_id, supplier_id, service_description, created_by) values ('10000000-0000-4000-8000-000000000010', current_setting('orbit.test_booking_id')::uuid, '10000000-0000-4000-8000-000000000203', 'Employee hijack', '10000000-0000-4000-8000-000000000003')$$, '42501', null, 'non-owner employees cannot assign suppliers to someone elses booking');
+
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+select lives_ok($$insert into public.travel_booking_suppliers(organisation_id, booking_id, supplier_id, service_description, created_by) values ('10000000-0000-4000-8000-000000000010', current_setting('orbit.test_booking_id')::uuid, '10000000-0000-4000-8000-000000000203', 'Mountain lodge allocation', '10000000-0000-4000-8000-000000000001')$$, 'booking owner can insert booking supplier allocation under split RLS policies');
+select is(public.test_affected_rows(format('update public.travel_booking_suppliers set status = %L where booking_id = %L and supplier_id = %L', 'confirmed', current_setting('orbit.test_booking_id'), '10000000-0000-4000-8000-000000000203')), 1, 'booking owner can update booking supplier allocation without tg_op policy errors');
+
+select set_config('orbit.test_travel_suspended', (public.set_organisation_application_status('10000000-0000-4000-8000-000000000010', (select id from public.applications where slug = 'travel'), 'suspended')).status, true);
+select throws_ok($$insert into public.travel_customers(organisation_id, full_name, email, created_by) values ('10000000-0000-4000-8000-000000000010', 'Blocked Guest', 'blocked@example.test', '10000000-0000-4000-8000-000000000001')$$, '42501', null, 'suspending travel blocks direct customer inserts');
+select is(public.test_affected_rows(format('update public.travel_customers set nationality = %L where id = %L', 'India', current_setting('orbit.test_customer_id'))), 0, 'suspending travel blocks direct customer updates');
+select throws_ok($$insert into public.travel_suppliers(organisation_id, name, supplier_type, created_by) values ('10000000-0000-4000-8000-000000000010', 'Blocked Supplier', 'hotel', '10000000-0000-4000-8000-000000000001')$$, '42501', null, 'suspending travel blocks direct supplier inserts');
+select is(public.test_affected_rows(format('update public.travel_bookings set notes = %L where id = %L', 'Suspended write attempt', current_setting('orbit.test_booking_id'))), 0, 'suspending travel blocks direct booking updates');
+select is(public.test_affected_rows(format('update public.travel_booking_suppliers set status = %L where booking_id = %L and supplier_id = %L', 'cancelled', current_setting('orbit.test_booking_id'), '10000000-0000-4000-8000-000000000203')), 0, 'suspending travel blocks direct booking supplier updates');
+select throws_ok($$select public.transition_travel_booking_status('10000000-0000-4000-8000-000000000010', current_setting('orbit.test_booking_id')::uuid, 'in_progress', null)$$, '42501', null, 'suspending travel blocks booking status transition RPC');
+select throws_ok($$select public.update_travel_payment_status('10000000-0000-4000-8000-000000000010', current_setting('orbit.test_payment_id')::uuid, 'failed')$$, '42501', null, 'suspending travel blocks payment status update RPC');
 
 select * from finish();
 rollback;

@@ -84,6 +84,31 @@ describe("routes", () => {
     expect(await screen.findByRole("heading", { name: "Welcome back" })).toBeInTheDocument();
   });
 
+  it("protects ORBIT Travel bookings", async () => {
+    renderAt("/app/travel/bookings");
+    expect(await screen.findByRole("heading", { name: "Welcome back" })).toBeInTheDocument();
+  });
+
+  it("protects ORBIT Travel customers", async () => {
+    renderAt("/app/travel/customers");
+    expect(await screen.findByRole("heading", { name: "Welcome back" })).toBeInTheDocument();
+  });
+
+  it("protects ORBIT Travel suppliers", async () => {
+    renderAt("/app/travel/suppliers");
+    expect(await screen.findByRole("heading", { name: "Welcome back" })).toBeInTheDocument();
+  });
+
+  it("protects workspace applications catalogue", async () => {
+    renderAt("/app/applications");
+    expect(await screen.findByRole("heading", { name: "Welcome back" })).toBeInTheDocument();
+  });
+
+  it("protects workspace organisation settings", async () => {
+    renderAt("/app/organisation");
+    expect(await screen.findByRole("heading", { name: "Welcome back" })).toBeInTheDocument();
+  });
+
   it("explains when Supabase is not configured during sign in", async () => {
     const user = userEvent.setup();
     renderAt("/auth");

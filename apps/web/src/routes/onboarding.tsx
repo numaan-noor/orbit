@@ -1,6 +1,6 @@
-import { BriefcaseBusiness, Check, Plane } from "lucide-react";
-import { useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { BriefcaseBusiness, Check, MailCheck, Plane } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useOrganisations } from "@/features/organisations/organisation-context";
@@ -18,15 +18,91 @@ function makeSlug(value: string) {
 
 const steps = ["Organisation", "Application", "Ready to launch"];
 
+type PendingInviteRow = {
+  id: string;
+  organisation_id: string;
+  email: string;
+  role: string;
+  invite_token: string;
+  expires_at: string;
+};
+
 export default function Onboarding() {
+  const [searchParams] = useSearchParams();
   const [step, setStep] = useState(1);
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [slugEdited, setSlugEdited] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [inviteTokenInput, setInviteTokenInput] = useState(searchParams.get("invite") ?? "");
+  const [pendingInvites, setPendingInvites] = useState<PendingInviteRow[]>([]);
+  const [acceptingInvite, setAcceptingInvite] = useState(false);
   const { memberships, setActiveOrganisationId, refresh } = useOrganisations();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const queryInvite = searchParams.get("invite") ?? "";
+    if (queryInvite) setInviteTokenInput(queryInvite);
+  }, [searchParams]);
+
+  useEffect(() => {
+    if (!supabase || typeof supabase.from !== "function") return;
+    let active = true;
+    async function loadPendingInvites() {
+      if (!supabase || typeof supabase.from !== "function") return;
+      try {
+        const result = await supabase
+          .from("organisation_invitations")
+          .select("id, organisation_id, email, role, invite_token, expires_at")
+          .eq("status", "pending")
+          .order("created_at", { ascending: false });
+        if (active && Array.isArray(result?.data)) {
+          setPendingInvites(result.data as PendingInviteRow[]);
+        }
+      } catch {
+        // Ignore when invitation lookup is unavailable in minimal mocks.
+      }
+    }
+    void loadPendingInvites();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function acceptInviteToken(token: string) {
+    setError(null);
+    const cleanToken = token.trim();
+    if (!cleanToken) {
+      setError(
+        "Enter a valid invitation token or use the invitation link from your administrator.",
+      );
+      return;
+    }
+    if (!supabase) {
+      setError(
+        "Supabase is not configured. Add the project URL and public anon key to apps/web/.env.local.",
+      );
+      return;
+    }
+    setAcceptingInvite(true);
+    try {
+      const { data, error: rpcError } = await supabase.rpc("accept_organisation_invitation", {
+        target_token: cleanToken,
+      });
+      if (rpcError) throw rpcError;
+      const membership = data as unknown as { organisation_id?: string };
+      if (membership?.organisation_id) {
+        setActiveOrganisationId(membership.organisation_id);
+      }
+      await refresh();
+      navigate(ROUTES.dashboard, { replace: true });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to accept invitation.");
+    } finally {
+      setAcceptingInvite(false);
+    }
+  }
 
   async function finish(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -75,6 +151,69 @@ export default function Onboarding() {
           </p>
         )}
       </div>
+
+      {(inviteTokenInput || pendingInvites.length > 0) && (
+        <Card className="mb-6 rounded-xl border-[#dfd7f1] bg-[#f8f5ff] shadow-sm">
+          <CardContent className="space-y-4 p-6 text-foreground">
+            <div className="flex items-start gap-3">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-[#efebf8] text-[#7860db]">
+                <MailCheck className="size-5" aria-hidden />
+              </span>
+              <div>
+                <h2 className="text-base font-semibold">Join an existing workspace</h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  Accept a pending workspace invitation issued to your email address.
+                </p>
+              </div>
+            </div>
+
+            {pendingInvites.length > 0 && (
+              <div className="space-y-2">
+                {pendingInvites.map((invite) => (
+                  <div
+                    key={invite.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#e4dff2] bg-white px-4 py-3 text-sm"
+                  >
+                    <div>
+                      <p className="font-medium text-slate-900">
+                        Role: <span className="capitalize">{invite.role}</span> ({invite.email})
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        Expires {invite.expires_at.slice(0, 10)}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      disabled={acceptingInvite}
+                      onClick={() => acceptInviteToken(invite.invite_token)}
+                    >
+                      {acceptingInvite ? "Joining…" : "Accept invitation"}
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <input
+                aria-label="Invitation token"
+                value={inviteTokenInput}
+                onChange={(event) => setInviteTokenInput(event.target.value)}
+                placeholder="Paste invitation token"
+                className="min-h-11 flex-1 rounded-lg border border-[#dcd6ee] bg-white px-3 text-sm outline-none focus:border-[#7860db]"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                disabled={acceptingInvite || !inviteTokenInput.trim()}
+                onClick={() => acceptInviteToken(inviteTokenInput)}
+              >
+                {acceptingInvite ? "Accepting…" : "Accept invite token"}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <ol aria-label="Workspace setup steps" className="mb-8 flex justify-center gap-2 sm:gap-4">
         {steps.map((label, index) => {

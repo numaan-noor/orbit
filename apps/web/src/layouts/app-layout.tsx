@@ -16,9 +16,12 @@ import {
   PackageCheck,
   ChartNoAxesCombined,
   CalendarDays,
+  CalendarCheck2,
+  Building2,
   Search,
   Braces,
   FileText,
+  Users,
   UsersRound,
   Workflow,
   Mail,
@@ -42,6 +45,9 @@ const travelNav = [
   { to: ROUTES.travel, label: "Dashboard", icon: LayoutDashboard, end: true },
   { to: ROUTES.travelEnquiries, label: "Enquiries", icon: LayoutDashboard, end: true },
   { to: ROUTES.travelQuotations, label: "Quotations", icon: Plane, end: true },
+  { to: ROUTES.travelBookings, label: "Bookings", icon: CalendarCheck2, end: true },
+  { to: ROUTES.travelCustomers, label: "Customers", icon: Users, end: true },
+  { to: ROUTES.travelSuppliers, label: "Suppliers", icon: Building2, end: true },
 ];
 const crmNav = [
   { to: ROUTES.crm, label: "Dashboard", icon: LayoutDashboard, end: true },
@@ -106,52 +112,58 @@ export function AppLayout() {
         ? "Dashboard"
         : location.pathname === ROUTES.travelEnquiries
           ? "Enquiries"
-          : location.pathname.startsWith(ROUTES.travelQuotations)
-            ? "Quotations"
-            : location.pathname === ROUTES.crm
-              ? "CRM Dashboard"
-              : location.pathname === ROUTES.crmLeads
-                ? "Leads"
-                : location.pathname === ROUTES.crmContacts
-                  ? "Contacts"
-                  : location.pathname === ROUTES.crmAccounts
-                    ? "Accounts"
-                    : location.pathname === ROUTES.crmOpportunities
-                      ? "Opportunities"
-                      : location.pathname === ROUTES.crmActivities
-                        ? "Activities"
-                        : location.pathname === ROUTES.crmCalendar
-                          ? "Calendar"
-                          : location.pathname === ROUTES.crmSupport
-                            ? "Support cases"
-                            : location.pathname === ROUTES.crmTeam
-                              ? "Team & roles"
-                              : location.pathname === ROUTES.crmCampaigns
-                                ? "Campaigns"
-                                : location.pathname === ROUTES.crmProducts
-                                  ? "Products & services"
-                                  : location.pathname === ROUTES.crmQuotes
-                                    ? "Quotes & proposals"
-                                    : location.pathname === ROUTES.crmOrders
-                                      ? "Sales orders"
-                                      : location.pathname === ROUTES.crmReports
-                                        ? "Reports & analytics"
-                                        : location.pathname === ROUTES.crmSearch
-                                          ? "Global search"
-                                          : location.pathname === ROUTES.crmCustomFields
-                                            ? "Custom fields"
-                                            : location.pathname === ROUTES.crmAutomation
-                                              ? "Workflow automation"
-                                              : location.pathname === ROUTES.crmEmailTemplates
-                                                ? "Email templates"
-                                                : location.pathname === ROUTES.crmSettings
-                                                  ? "CRM settings"
-                                                  : location.pathname === ROUTES.applications
-                                                    ? "Applications"
-                                                    : location.pathname ===
-                                                        ROUTES.organisationSettings
-                                                      ? "Organisation"
-                                                      : "Overview";
+          : location.pathname === ROUTES.travelBookings
+            ? "Bookings"
+            : location.pathname === ROUTES.travelCustomers
+              ? "Customers"
+              : location.pathname === ROUTES.travelSuppliers
+                ? "Suppliers"
+                : location.pathname.startsWith(ROUTES.travelQuotations)
+                  ? "Quotations"
+                  : location.pathname === ROUTES.crm
+                    ? "CRM Dashboard"
+                    : location.pathname === ROUTES.crmLeads
+                      ? "Leads"
+                      : location.pathname === ROUTES.crmContacts
+                        ? "Contacts"
+                        : location.pathname === ROUTES.crmAccounts
+                          ? "Accounts"
+                          : location.pathname === ROUTES.crmOpportunities
+                            ? "Opportunities"
+                            : location.pathname === ROUTES.crmActivities
+                              ? "Activities"
+                              : location.pathname === ROUTES.crmCalendar
+                                ? "Calendar"
+                                : location.pathname === ROUTES.crmSupport
+                                  ? "Support cases"
+                                  : location.pathname === ROUTES.crmTeam
+                                    ? "Team & roles"
+                                    : location.pathname === ROUTES.crmCampaigns
+                                      ? "Campaigns"
+                                      : location.pathname === ROUTES.crmProducts
+                                        ? "Products & services"
+                                        : location.pathname === ROUTES.crmQuotes
+                                          ? "Quotes & proposals"
+                                          : location.pathname === ROUTES.crmOrders
+                                            ? "Sales orders"
+                                            : location.pathname === ROUTES.crmReports
+                                              ? "Reports & analytics"
+                                              : location.pathname === ROUTES.crmSearch
+                                                ? "Global search"
+                                                : location.pathname === ROUTES.crmCustomFields
+                                                  ? "Custom fields"
+                                                  : location.pathname === ROUTES.crmAutomation
+                                                    ? "Workflow automation"
+                                                    : location.pathname === ROUTES.crmEmailTemplates
+                                                      ? "Email templates"
+                                                      : location.pathname === ROUTES.crmSettings
+                                                        ? "CRM settings"
+                                                        : location.pathname === ROUTES.applications
+                                                          ? "Applications"
+                                                          : location.pathname ===
+                                                              ROUTES.organisationSettings
+                                                            ? "Organisation"
+                                                            : "Overview";
 
   return (
     <div className="min-h-screen bg-background text-foreground">

@@ -1,7 +1,13 @@
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import { ROUTES } from "@orbit/shared";
-import type { EnquiryStatus, TravelEnquiry } from "@/features/travel/travel-queries";
+import type {
+  EnquiryStatus,
+  TravelBookingStatus,
+  TravelEnquiry,
+  TravelPaymentStatus,
+  TravelSupplierType,
+} from "@/features/travel/travel-queries";
 
 const statusStyles: Record<EnquiryStatus, string> = {
   new: "bg-blue-50 text-blue-800",
@@ -48,6 +54,63 @@ export function QuotationStatusBadge({ status }: { status: string }) {
       <span className="size-1.5 rounded-full bg-current" /> {status}
     </span>
   );
+}
+
+const bookingStatusStyles: Record<TravelBookingStatus, string> = {
+  pending: "bg-amber-50 text-amber-800",
+  confirmed: "bg-blue-50 text-blue-800",
+  in_progress: "bg-violet-50 text-violet-800",
+  completed: "bg-emerald-50 text-emerald-800",
+  cancelled: "bg-rose-50 text-rose-800",
+};
+
+const bookingStatusLabels: Record<TravelBookingStatus, string> = {
+  pending: "Pending",
+  confirmed: "Confirmed",
+  in_progress: "In progress",
+  completed: "Completed",
+  cancelled: "Cancelled",
+};
+
+export function BookingStatusBadge({ status }: { status: TravelBookingStatus }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium ${bookingStatusStyles[status]}`}
+    >
+      <span className="size-1.5 rounded-full bg-current" /> {bookingStatusLabels[status]}
+    </span>
+  );
+}
+
+const paymentStatusStyles: Record<TravelPaymentStatus, string> = {
+  pending: "bg-amber-50 text-amber-800",
+  recorded: "bg-emerald-50 text-emerald-800",
+  refunded: "bg-slate-100 text-slate-700",
+  failed: "bg-rose-50 text-rose-800",
+};
+
+export function PaymentStatusBadge({ status }: { status: TravelPaymentStatus }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium capitalize ${paymentStatusStyles[status]}`}
+    >
+      <span className="size-1.5 rounded-full bg-current" /> {status}
+    </span>
+  );
+}
+
+const supplierTypeLabels: Record<TravelSupplierType, string> = {
+  airline: "Airline",
+  hotel: "Hotel / Resort",
+  transport: "Ground Transport",
+  activity_operator: "Activity Operator",
+  dmc: "DMC / Local Partner",
+  visa_insurance: "Visa & Insurance",
+  other: "Other",
+};
+
+export function formatSupplierType(type: TravelSupplierType) {
+  return supplierTypeLabels[type] ?? type;
 }
 
 export function EnquiryTable({

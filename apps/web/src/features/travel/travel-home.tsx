@@ -1,11 +1,26 @@
 import { useMemo, useState } from "react";
-import { ArrowRight, CalendarDays, Check, FileText, Plane, Plus, Users } from "lucide-react";
+import {
+  ArrowRight,
+  Building2,
+  CalendarCheck2,
+  CalendarDays,
+  Check,
+  CreditCard,
+  FileText,
+  Plane,
+  Plus,
+  Users,
+} from "lucide-react";
 import { Link } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
 import { ErrorState, LoadingState } from "@/components/page-state";
 import { useAuth } from "@/features/auth/auth-context";
 import { useOrganisations } from "@/features/organisations/organisation-context";
-import { useTravelEnquiries, useTravelQuotations } from "@/features/travel/travel-queries";
+import {
+  useTravelDashboardSummary,
+  useTravelEnquiries,
+  useTravelQuotations,
+} from "@/features/travel/travel-queries";
 import { EnquiryStatusBadge, EnquiryTable, formatInr } from "@/features/travel/travel-ui";
 import { ROUTES } from "@orbit/shared";
 
@@ -18,12 +33,14 @@ const emptyQuotations: NonNullable<ReturnType<typeof useTravelQuotations>["data"
 export default function TravelHome() {
   const { activeOrganisation } = useOrganisations();
   const { user } = useAuth();
+  const [period, setPeriod] = useState<"month" | "year">("month");
   const enquiriesQuery = useTravelEnquiries(activeOrganisation?.id);
   const quotationsQuery = useTravelQuotations(activeOrganisation?.id);
-  const [period, setPeriod] = useState<"month" | "year">("month");
+  const summaryQuery = useTravelDashboardSummary(activeOrganisation?.id, period);
 
   const enquiries = enquiriesQuery.data ?? emptyEnquiries;
   const quotations = quotationsQuery.data ?? emptyQuotations;
+  const summary = summaryQuery.data;
   const filteredEnquiries = useMemo(
     () =>
       enquiries.filter((enquiry) => {
@@ -48,14 +65,25 @@ export default function TravelHome() {
       }),
     [quotations, period],
   );
-  const statusCounts = statusOrder.map(
-    (status) => filteredEnquiries.filter((e) => e.status === status).length,
+  const statusCounts = statusOrder.map((status) =>
+    summary?.enquiry_status_breakdown
+      ? Number(summary.enquiry_status_breakdown[status] ?? 0)
+      : filteredEnquiries.filter((e) => e.status === status).length,
   );
   const maxStatusCount = Math.max(1, ...statusCounts);
-  const newCount = enquiries.filter((e) => e.status === "new").length;
+  const newCount =
+    summary?.enquiries_new_total ?? enquiries.filter((e) => e.status === "new").length;
   const sentQuotes = filteredQuotes.filter((q) => q.status === "sent");
   const acceptedQuotes = filteredQuotes.filter((q) => q.status === "accepted");
-  const confirmedCount = enquiries.filter((e) => e.status === "confirmed").length;
+  const confirmedCount =
+    summary?.enquiries_confirmed_total ?? enquiries.filter((e) => e.status === "confirmed").length;
+  const totalEnquiriesCount = summary?.enquiries_total ?? enquiries.length;
+  const periodEnquiriesCount = summary?.enquiries_in_period ?? filteredEnquiries.length;
+  const sentQuotesCount = summary?.quotations_sent_in_period ?? sentQuotes.length;
+  const acceptedQuotesCount = summary?.quotations_accepted_count ?? acceptedQuotes.length;
+  const acceptedQuotesValue =
+    summary?.quotations_accepted_value ??
+    acceptedQuotes.reduce((sum, quote) => sum + Number(quote.total_amount), 0);
   const periodLabel =
     period === "month"
       ? new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric" }).format(new Date())
@@ -76,6 +104,7 @@ export default function TravelHome() {
         onRetry={() => {
           void enquiriesQuery.refetch();
           void quotationsQuery.refetch();
+          void summaryQuery.refetch();
         }}
       />
     );
@@ -155,32 +184,30 @@ export default function TravelHome() {
         {[
           {
             label: "Total enquiries",
-            value: String(filteredEnquiries.length),
+            value: String(periodEnquiriesCount),
             icon: Users,
             sub: `${newCount} new across your pipeline`,
             tone: "bg-[#f0ebfc] text-[#8060c4]",
           },
           {
             label: "Quotations sent",
-            value: String(sentQuotes.length),
+            value: String(sentQuotesCount),
             icon: FileText,
             sub: "Awaiting a response",
             tone: "bg-[#eaf1fd] text-[#4774ba]",
           },
           {
             label: "Accepted quote value",
-            value: formatInr(
-              acceptedQuotes.reduce((sum, quote) => sum + Number(quote.total_amount), 0),
-            ),
+            value: formatInr(Number(acceptedQuotesValue)),
             icon: ArrowRight,
-            sub: `${acceptedQuotes.length} accepted quotations`,
+            sub: `${acceptedQuotesCount} accepted quotations`,
             tone: "bg-[#eaf7f0] text-[#378564]",
           },
           {
             label: "Enquiry confirmation",
-            value: `${enquiries.length ? Math.round((confirmedCount / enquiries.length) * 100) : 0}%`,
+            value: `${totalEnquiriesCount ? Math.round((confirmedCount / totalEnquiriesCount) * 100) : 0}%`,
             icon: Check,
-            sub: `${confirmedCount} of ${enquiries.length} enquiries confirmed`,
+            sub: `${confirmedCount} of ${totalEnquiriesCount} enquiries confirmed`,
             tone: "bg-[#fdf2e6] text-[#a16e36]",
           },
         ].map(({ label, value, icon: Icon, sub, tone }) => (
@@ -197,6 +224,67 @@ export default function TravelHome() {
             </CardContent>
           </Card>
         ))}
+      </div>
+
+      <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <Link
+          to={ROUTES.travelBookings}
+          className="rounded-xl border border-[#e6e8ef] bg-white p-5 transition-colors hover:border-[#d3c6ee]"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm text-slate-600">Active bookings</span>
+            <CalendarCheck2 className="size-4 text-[#7860db]" aria-hidden />
+          </div>
+          <p className="mt-2 text-2xl font-semibold text-slate-900">
+            {summary?.bookings_active ?? 0}
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            {formatInr(Number(summary?.bookings_value_in_period ?? 0))} booked this period
+          </p>
+        </Link>
+        <Link
+          to={ROUTES.travelBookings}
+          className="rounded-xl border border-[#e6e8ef] bg-white p-5 transition-colors hover:border-[#d3c6ee]"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm text-slate-600">Payments collected</span>
+            <CreditCard className="size-4 text-emerald-700" aria-hidden />
+          </div>
+          <p className="mt-2 text-2xl font-semibold text-emerald-700">
+            {formatInr(Number(summary?.payments_collected_in_period ?? 0))}
+          </p>
+          <p className="mt-1 text-xs text-slate-500">Recorded receipts in {periodLabel}</p>
+        </Link>
+        <Link
+          to={ROUTES.travelSuppliers}
+          className="rounded-xl border border-[#e6e8ef] bg-white p-5 transition-colors hover:border-[#d3c6ee]"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm text-slate-600">Active suppliers</span>
+            <Building2 className="size-4 text-[#7860db]" aria-hidden />
+          </div>
+          <p className="mt-2 text-2xl font-semibold text-slate-900">
+            {summary?.active_suppliers ?? 0}
+          </p>
+          <p className="mt-1 text-xs text-slate-500">Approved hotels, airlines & DMCs</p>
+        </Link>
+        <Link
+          to={ROUTES.travelCustomers}
+          className="rounded-xl border border-[#e6e8ef] bg-white p-5 transition-colors hover:border-[#d3c6ee]"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm text-slate-600">Travel customers</span>
+            <Users className="size-4 text-[#7860db]" aria-hidden />
+          </div>
+          <p className="mt-2 text-2xl font-semibold text-slate-900">
+            {summary?.total_customers ?? 0}
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            {summary?.admin_financials
+              ? `Admin margin est. ${formatInr(Number(summary.admin_financials.quotation_projected_profit))}`
+              : "Traveller profiles in workspace"}
+          </p>
+        </Link>
       </div>
 
       <div className="mb-6 grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-[1fr_310px]">

@@ -1,100 +1,226 @@
-import { ArrowRight, Boxes, BriefcaseBusiness, Plane } from "lucide-react";
+import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { ArrowRight, BriefcaseBusiness, Plane, ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { ErrorState, LoadingState } from "@/components/page-state";
 import {
   useApplicationCatalogue,
   useOrganisationApplications,
 } from "@/features/applications/application-queries";
+import { useOrganisationEntitlements } from "@/features/applications/platform-queries";
 import { useOrganisations } from "@/features/organisations/organisation-context";
+import { supabase } from "@/lib/supabase";
 import { ROUTES } from "@orbit/shared";
 
-export default function Applications() {
-  const { activeOrganisation } = useOrganisations();
-  const catalog = useApplicationCatalogue();
-  const active = useOrganisationApplications(activeOrganisation?.id);
+const appLaunchPath: Record<string, string> = {
+  travel: ROUTES.travel,
+  crm: ROUTES.crm,
+};
 
-  if (catalog.isLoading || active.isLoading) return <LoadingState label="Loading applications" />;
-  if (catalog.error || active.error)
+export default function Applications() {
+  const { activeOrganisation, memberships } = useOrganisations();
+  const queryClient = useQueryClient();
+
+  const catalogue = useApplicationCatalogue();
+  const orgApps = useOrganisationApplications(activeOrganisation?.id);
+  const entitlements = useOrganisationEntitlements(activeOrganisation?.id);
+
+  const [togglingAppId, setTogglingAppId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ kind: "success" | "error"; text: string } | null>(
+    null,
+  );
+
+  const activeRole =
+    memberships.find((item) => item.organisation_id === activeOrganisation?.id)?.role ?? "";
+  const isOrgAdmin = activeRole === "owner" || activeRole === "admin";
+
+  if (catalogue.isLoading || orgApps.isLoading)
+    return <LoadingState label="Loading applications" />;
+  const error = catalogue.error ?? orgApps.error;
+  if (error) {
     return (
       <ErrorState
         title="Applications could not be loaded"
-        message={(catalog.error ?? active.error)?.message}
+        message={error.message}
         onRetry={() => {
-          void catalog.refetch();
-          void active.refetch();
+          void catalogue.refetch();
+          void orgApps.refetch();
+          void entitlements.refetch();
         }}
       />
     );
+  }
 
-  const activeIds = new Set(active.data?.map((entry) => entry.application_id));
+  const orgStatusById = new Map(
+    (orgApps.data ?? []).map((item) => [item.application_id, item.status]),
+  );
+
+  const allowedApps = Array.isArray(entitlements.data?.effective_entitlements?.applications)
+    ? (entitlements.data?.effective_entitlements?.applications as string[])
+    : [];
+
+  async function handleToggleApplication(
+    applicationId: string,
+    name: string,
+    currentStatus?: string,
+  ) {
+    if (!supabase || !activeOrganisation) return;
+    setFeedback(null);
+    const nextStatus = currentStatus === "active" ? "suspended" : "active";
+    setTogglingAppId(applicationId);
+    try {
+      const { error: rpcError } = await supabase.rpc("set_organisation_application_status", {
+        target_organisation_id: activeOrganisation.id,
+        target_application_id: applicationId,
+        next_status: nextStatus,
+      });
+      if (rpcError) throw rpcError;
+      await queryClient.invalidateQueries({
+        queryKey: ["organisation-applications", activeOrganisation.id],
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ["organisation-entitlements", activeOrganisation.id],
+      });
+      setFeedback({
+        kind: "success",
+        text: `${name} is now ${nextStatus} for ${activeOrganisation.name}.`,
+      });
+    } catch (err) {
+      setFeedback({
+        kind: "error",
+        text: err instanceof Error ? err.message : "Could not update application status.",
+      });
+    } finally {
+      setTogglingAppId(null);
+    }
+  }
 
   return (
-    <div className="mx-auto max-w-6xl">
-      <p className="mb-2 text-xs font-medium tracking-widest text-violet-700">
-        YOUR BUSINESS, CONNECTED
-      </p>
-      <h1 className="text-[28px] font-semibold">A world of possibilities.</h1>
-      <p className="mb-8 mt-2 text-sm text-slate-600">
-        Purpose-built applications. One familiar workspace.
-      </p>
-      {catalog.data?.length ? (
-        <div className="grid gap-6 md:grid-cols-2">
-          {catalog.data.map((app) => {
-            const enabled = activeIds.has(app.id);
-            const isTravel = app.slug === "travel";
-            const isCrm = app.slug === "crm";
-            const Icon = isTravel ? Plane : isCrm ? BriefcaseBusiness : Boxes;
-            const href = isTravel ? ROUTES.travel : isCrm ? ROUTES.crm : undefined;
-            return (
-              <Card key={app.id} className="rounded-xl border-[#e6e8ef]">
-                <CardHeader className="flex flex-row items-start justify-between gap-3 p-6 pb-2">
-                  <div>
-                    <p className="text-xs font-medium uppercase tracking-wide text-violet-700">
-                      {app.category}
-                    </p>
-                    <CardTitle className="mt-2">{app.name}</CardTitle>
-                  </div>
-                  <span
-                    className={
-                      enabled
-                        ? "rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800"
-                        : "rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600"
-                    }
-                  >
-                    {enabled ? "Active" : "Available"}
-                  </span>
-                </CardHeader>
-                <CardContent className="p-6 pt-4">
-                  <span className="mb-5 flex size-16 items-center justify-center rounded-2xl bg-violet-100 text-violet-700">
-                    <Icon className="size-8" aria-hidden />
-                  </span>
-                  <p className="min-h-12 text-sm leading-6 text-slate-600">{app.description}</p>
-                  {enabled && href ? (
-                    <Link
-                      to={href}
-                      className="mt-5 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-violet-700"
+    <div className="mx-auto max-w-5xl space-y-6">
+      <div>
+        <p className="mb-2 text-xs font-medium tracking-wide text-slate-500">CATALOGUE</p>
+        <h1 className="text-[28px] font-semibold tracking-[-.8px]">Applications</h1>
+        <p className="mt-2 text-sm text-slate-600">
+          Manage applications enabled for {activeOrganisation?.name ?? "this workspace"} against
+          your active subscription entitlements.
+        </p>
+      </div>
+
+      {entitlements.data ? (
+        <section
+          aria-label="Subscription plan summary"
+          className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#e6e8ef] bg-white p-5"
+        >
+          <div className="flex items-start gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-[#efebf8] text-[#7860db]">
+              <ShieldCheck className="size-5" aria-hidden />
+            </span>
+            <div>
+              <p className="text-sm font-semibold text-slate-900">
+                Plan: {entitlements.data.plan_name ?? "Unassigned"} (
+                <span className="capitalize">{entitlements.data.status}</span>)
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Max workspace seats:{" "}
+                {String(entitlements.data.effective_entitlements?.max_members ?? "—")} · Entitled
+                apps: {allowedApps.length ? allowedApps.join(", ").toUpperCase() : "None"}
+              </p>
+            </div>
+          </div>
+          <Link
+            to={ROUTES.organisationSettings}
+            className="text-sm font-medium text-[#7860db] hover:underline"
+          >
+            View plan & workspace settings
+          </Link>
+        </section>
+      ) : null}
+
+      {feedback ? (
+        <div
+          role={feedback.kind === "error" ? "alert" : "status"}
+          className={`rounded-xl border px-4 py-3 text-sm ${
+            feedback.kind === "error"
+              ? "border-rose-200 bg-rose-50 text-rose-800"
+              : "border-emerald-200 bg-emerald-50 text-emerald-800"
+          }`}
+        >
+          {feedback.text}
+        </div>
+      ) : null}
+
+      <div className="grid gap-4 md:grid-cols-2">
+        {(catalogue.data ?? []).map((app) => {
+          const status = orgStatusById.get(app.id);
+          const Icon = app.slug === "crm" ? BriefcaseBusiness : Plane;
+          const entitled = !allowedApps.length || allowedApps.includes(app.slug);
+          return (
+            <Card key={app.id} className="rounded-xl border-[#e6e8ef]">
+              <CardContent className="flex h-full flex-col justify-between p-6 text-foreground">
+                <div>
+                  <div className="flex items-start justify-between gap-4">
+                    <span className="flex size-11 items-center justify-center rounded-xl bg-violet-100 text-violet-700">
+                      <Icon className="size-5" aria-hidden />
+                    </span>
+                    <span
+                      className={`rounded-md px-2.5 py-1 text-xs font-medium capitalize ${
+                        status === "active"
+                          ? "bg-emerald-50 text-emerald-800"
+                          : status === "suspended"
+                            ? "bg-amber-50 text-amber-800"
+                            : "bg-slate-100 text-slate-600"
+                      }`}
                     >
-                      Open application <ArrowRight className="size-4" aria-hidden />
+                      {status ?? "Not enabled"}
+                    </span>
+                  </div>
+                  <h2 className="mt-4 text-lg font-semibold">{app.name}</h2>
+                  <p className="mt-2 text-sm leading-6 text-slate-600">{app.description}</p>
+                  {!entitled ? (
+                    <p className="mt-2 text-xs text-amber-700">
+                      Not included in the current plan entitlements.
+                    </p>
+                  ) : null}
+                </div>
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                  {status === "active" ? (
+                    <Link
+                      to={appLaunchPath[app.slug] ?? ROUTES.dashboard}
+                      className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-violet-700"
+                    >
+                      Open {app.name} <ArrowRight className="size-4" aria-hidden />
                     </Link>
                   ) : (
-                    <span className="mt-5 inline-flex min-h-11 items-center text-sm text-slate-500">
-                      Activation is managed by your organisation administrator.
+                    <span className="text-xs text-slate-500">
+                      {status === "suspended" ? "Suspended for workspace" : "Available to enable"}
                     </span>
                   )}
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-      ) : (
-        <Card className="rounded-xl border-dashed border-[#d8d5e5] p-8 text-center">
-          <CardContent className="p-0 text-sm text-muted-foreground">
-            <Boxes className="mx-auto mb-4 size-8 text-violet-700" aria-hidden />
-            There are no applications available in the catalogue yet.
-          </CardContent>
-        </Card>
-      )}
+
+                  {isOrgAdmin ? (
+                    <button
+                      type="button"
+                      disabled={togglingAppId === app.id}
+                      onClick={() => handleToggleApplication(app.id, app.name, status)}
+                      className={`min-h-10 rounded-lg px-3.5 text-xs font-medium transition-colors ${
+                        status === "active"
+                          ? "border border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100"
+                          : "bg-[#7860db] text-white hover:bg-[#6a52cf]"
+                      } disabled:opacity-60`}
+                    >
+                      {togglingAppId === app.id
+                        ? "Updating…"
+                        : status === "active"
+                          ? "Suspend"
+                          : "Enable"}
+                    </button>
+                  ) : null}
+                </div>
+              </CardContent>
+            </Card>
+          );
+        })}
+      </div>
     </div>
   );
 }

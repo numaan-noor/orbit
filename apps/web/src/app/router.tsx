@@ -48,6 +48,18 @@ export const routes: RouteObject[] = [
                 path: ROUTES.travelQuotationNew,
                 ...page(() => import("@/features/travel/quotation-builder-page")),
               },
+              {
+                path: ROUTES.travelBookings,
+                ...page(() => import("@/features/travel/bookings-page")),
+              },
+              {
+                path: ROUTES.travelCustomers,
+                ...page(() => import("@/features/travel/customers-page")),
+              },
+              {
+                path: ROUTES.travelSuppliers,
+                ...page(() => import("@/features/travel/suppliers-page")),
+              },
               { path: ROUTES.crm, ...page(() => import("@/features/crm/crm-dashboard")) },
               { path: ROUTES.crmLeads, ...page(() => import("@/features/crm/leads-page")) },
               { path: ROUTES.crmContacts, ...page(() => import("@/features/crm/contacts-page")) },
