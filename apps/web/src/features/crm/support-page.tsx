@@ -27,7 +27,13 @@ type Ticket = {
   created_by: string;
   contact_id: string | null;
   assigned_team_id: string | null;
-  crm_contacts: { first_name: string; last_name: string; email: string | null } | null;
+  crm_contacts: {
+    first_name: string;
+    last_name: string;
+    email: string | null;
+    opted_out?: boolean;
+    communication_preference?: string;
+  } | null;
 };
 type ContactOption = { id: string; first_name: string; last_name: string; email: string | null };
 type TeamOption = { id: string; name: string };
@@ -171,7 +177,7 @@ export default function SupportPage() {
       if (!supabase || !orgId) throw new Error("Supabase is not configured.");
       const { data, error } = await supabase
         .from("crm_tickets")
-        .select("*,crm_contacts(first_name,last_name,email)")
+        .select("*,crm_contacts(first_name,last_name,email,opted_out,communication_preference)")
         .eq("organisation_id", orgId)
         .order("created_at", { ascending: false })
         .limit(300);
@@ -395,6 +401,10 @@ export default function SupportPage() {
       membershipRole === "admin" ||
       ["crm_admin", "sales_manager", "support_agent"].includes(crmRole.data ?? "") ||
       current?.created_by === user.id),
+  );
+  const contactBlocksEmail = Boolean(
+    current?.crm_contacts?.opted_out ||
+    ["none", "phone"].includes(current?.crm_contacts?.communication_preference ?? ""),
   );
   const activeCount = rows.filter(
     (ticket) => !["resolved", "closed"].includes(ticket.status),
@@ -728,15 +738,24 @@ export default function SupportPage() {
                       )}
                       <Button
                         disabled={
-                          sendingResponse || !current.crm_contacts?.email || !responseDraft.trim()
+                          sendingResponse ||
+                          !current.crm_contacts?.email ||
+                          contactBlocksEmail ||
+                          !responseDraft.trim()
                         }
                       >
                         {sendingResponse ? "Sending…" : "Email customer"}
                       </Button>
-                      {!current.crm_contacts?.email && (
+                      {!current.crm_contacts?.email ? (
                         <p className="text-xs text-amber-800">
                           Link a contact with an email address to reply.
                         </p>
+                      ) : (
+                        contactBlocksEmail && (
+                          <p className="text-xs text-amber-800">
+                            This contact has opted out of email communication.
+                          </p>
+                        )
                       )}
                     </form>
                   )}

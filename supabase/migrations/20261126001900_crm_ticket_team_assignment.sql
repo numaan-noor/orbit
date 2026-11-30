@@ -141,7 +141,7 @@ create policy "CRM ticket roles read history" on public.crm_ticket_history for s
     and t.id=crm_ticket_history.ticket_id and (private.has_crm_permission(t.organisation_id,'tickets.view_all')
       or (t.created_by=(select auth.uid()) and private.has_crm_permission(t.organisation_id,'tickets.create'))
       or (private.has_crm_permission(t.organisation_id,'tickets.view_own')
-        and private.crm_user_is_team_member(t.organisation_id,t.assigned_team_id))));
+        and private.crm_user_is_team_member(t.organisation_id,t.assigned_team_id)))));
 
 create or replace function private.crm_track_ticket_changes()
 returns trigger language plpgsql security definer set search_path = '' as $$

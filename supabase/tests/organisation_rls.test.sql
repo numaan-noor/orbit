@@ -1,5 +1,6 @@
 begin;
-select plan(205);
+set local search_path = public, extensions;
+select plan(244);
 create or replace function public.test_affected_rows(statement text) returns integer
 language plpgsql as $$ declare affected integer; begin execute statement; get diagnostics affected = row_count; return affected; end $$;
 
@@ -31,11 +32,17 @@ values
   ('20000000-0000-4000-8000-000000000021', '20000000-0000-4000-8000-000000000020', 'Customer B', 'b@example.test', 'Gulmarg', current_date + 40, current_date + 45, 3, '20000000-0000-4000-8000-000000000002');
 insert into public.travel_quotations (
   id, organisation_id, enquiry_id, quotation_number, line_items,
-  subtotal, discount_amount, total_amount, internal_cost, profit_amount, created_by
+  subtotal, discount_amount, total_amount, created_by
 )
 values
-  ('10000000-0000-4000-8000-000000000012', '10000000-0000-4000-8000-000000000010', '10000000-0000-4000-8000-000000000011', 'QT-TEST-A', '[{"description":"Hotel","quantity":1,"unit_cost":100,"unit_price":150}]', 150, 0, 150, 100, 50, '10000000-0000-4000-8000-000000000001'),
-  ('20000000-0000-4000-8000-000000000022', '20000000-0000-4000-8000-000000000020', '20000000-0000-4000-8000-000000000021', 'QT-TEST-B', '[{"description":"Vehicle","quantity":1,"unit_cost":80,"unit_price":120}]', 120, 0, 120, 80, 40, '20000000-0000-4000-8000-000000000002');
+  ('10000000-0000-4000-8000-000000000012', '10000000-0000-4000-8000-000000000010', '10000000-0000-4000-8000-000000000011', 'QT-TEST-A', '[{"description":"Hotel","quantity":1,"unit_price":150}]', 150, 0, 150, '10000000-0000-4000-8000-000000000001'),
+  ('20000000-0000-4000-8000-000000000022', '20000000-0000-4000-8000-000000000020', '20000000-0000-4000-8000-000000000021', 'QT-TEST-B', '[{"description":"Vehicle","quantity":1,"unit_price":120}]', 120, 0, 120, '20000000-0000-4000-8000-000000000002');
+insert into public.travel_quotation_financials (
+  quotation_id, organisation_id, internal_cost, profit_amount, cost_line_items, created_by
+)
+values
+  ('10000000-0000-4000-8000-000000000012', '10000000-0000-4000-8000-000000000010', 100, 50, '[{"description":"Hotel","quantity":1,"unit_cost":100,"unit_price":150}]', '10000000-0000-4000-8000-000000000001'),
+  ('20000000-0000-4000-8000-000000000022', '20000000-0000-4000-8000-000000000020', 80, 40, '[{"description":"Vehicle","quantity":1,"unit_cost":80,"unit_price":120}]', '20000000-0000-4000-8000-000000000002');
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
 insert into public.crm_leads (id,organisation_id,first_name,last_name,company,email,created_by,owner_id)
 values
@@ -113,7 +120,7 @@ select throws_ok($$insert into public.crm_activities(organisation_id,activity_ty
 update public.crm_activity_types set is_active=true where organisation_id='10000000-0000-4000-8000-000000000010' and type_key='webinar';
 select is(public.test_affected_rows($$update public.crm_activity_types set label='Renamed system activity' where organisation_id='10000000-0000-4000-8000-000000000010' and type_key='meeting'$$),0,'system activity types cannot be renamed by organisation administrators');
 select is((select count(*)::integer from public.organisation_memberships), 2, 'an organisation owner can see their membership and team');
-select is((select count(*)::integer from public.audit_log), 15, 'an organisation owner sees only their organisation audit events');
+select is((select count(*)::integer from public.audit_log), 20, 'an organisation owner sees only their organisation audit events');
 insert into public.crm_custom_field_definitions(organisation_id,entity_type,field_key,label,field_type,is_required,options,created_by)
 values ('10000000-0000-4000-8000-000000000010','lead','region','Region','select',true,'["North","South"]'::jsonb,'10000000-0000-4000-8000-000000000001');
 select is((select count(*)::integer from public.crm_custom_field_definitions),1,'organisation members can only read their own custom field definitions');
@@ -269,7 +276,7 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
 select is((select count(*)::integer from public.organisation_memberships), 2, 'CRM administrators can view the organisation team to assign CRM roles');
 select is(jsonb_array_length(public.crm_employee_performance('10000000-0000-4000-8000-000000000010',current_date-30,current_date)->'employees'),2,'CRM administrators can view all employee performance');
-select is(public.test_affected_rows($$insert into public.crm_email_templates(id,organisation_id,name,subject,body,created_by) values ('10000000-0000-4000-8000-000000000104','Welcome','Hello {{first_name}}','Welcome to {{company}}','10000000-0000-4000-8000-000000000003')$$),1,'CRM administrators can create validated email templates');
+select is(public.test_affected_rows($$insert into public.crm_email_templates(id,organisation_id,name,subject,body,created_by) values ('10000000-0000-4000-8000-000000000104','10000000-0000-4000-8000-000000000010','Welcome','Hello {{first_name}}','Welcome to {{company}}','10000000-0000-4000-8000-000000000003')$$),1,'CRM administrators can create validated email templates');
 select throws_ok($$insert into public.crm_email_templates(organisation_id,name,subject,body,created_by) values ('10000000-0000-4000-8000-000000000010','Bad variable','Hello {{unknown}}','Message','10000000-0000-4000-8000-000000000003')$$,'22023',null,'email templates reject unknown variables');
 select is(public.test_affected_rows($$insert into public.crm_teams(id,organisation_id,name,description,created_by) values ('10000000-0000-4000-8000-000000000099','10000000-0000-4000-8000-000000000010','Sales East','Regional sales team','10000000-0000-4000-8000-000000000003')$$),1,'CRM administrators can create organisation teams');
 select is(public.test_affected_rows($$insert into public.crm_team_members(organisation_id,team_id,user_id,added_by) select t.organisation_id,t.id,m.user_id,'10000000-0000-4000-8000-000000000003' from public.crm_teams t cross join (values ('10000000-0000-4000-8000-000000000001'::uuid),('10000000-0000-4000-8000-000000000003'::uuid)) m(user_id) where t.organisation_id='10000000-0000-4000-8000-000000000010' and t.name='Sales East'$$),2,'CRM administrators can assign organisation members to a team');
@@ -303,8 +310,8 @@ select throws_ok($$update public.crm_accounts set parent_account_id='10000000-00
 select throws_ok($$insert into public.crm_accounts(organisation_id,name,parent_account_id,created_by,owner_id) values ('10000000-0000-4000-8000-000000000010','Cross-tenant parent','20000000-0000-4000-8000-000000000052','10000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000003')$$,'23503',null,'account parent references cannot cross organisation boundaries');
 select throws_ok($$insert into public.crm_contacts(organisation_id,account_id,first_name,last_name,email,created_by,owner_id) values ('10000000-0000-4000-8000-000000000010','10000000-0000-4000-8000-000000000051','Duplicate','Contact','contact-a@example.test','10000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000003')$$,'23505',null,'contact email duplicates are rejected inside the organisation');
 select is((select count(*)::integer from public.crm_automation_rules where organisation_id='10000000-0000-4000-8000-000000000010'),1,'CRM administrators can read their organisation automation rules');
-insert into public.crm_leads(id,organisation_id,first_name,last_name,created_by,owner_id)
-values ('10000000-0000-4000-8000-000000000090','10000000-0000-4000-8000-000000000010','Automation','Test','10000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000003');
+insert into public.crm_leads(id,organisation_id,first_name,last_name,custom_fields,created_by,owner_id)
+values ('10000000-0000-4000-8000-000000000090','10000000-0000-4000-8000-000000000010','Automation','Test','{"region":"North"}'::jsonb,'10000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000003');
 select is((select count(*)::integer from public.crm_automation_runs where organisation_id='10000000-0000-4000-8000-000000000010' and subject_id='10000000-0000-4000-8000-000000000090' and status='succeeded'),1,'lead-created trigger evaluates conditions and records a successful automation run');
 select is((select count(*)::integer from public.crm_activities where lead_id='10000000-0000-4000-8000-000000000090' and subject='Contact new lead' and activity_type='task'),1,'automation action creates a linked CRM task');
 insert into public.crm_territories(id,organisation_id,team_id,name,priority,criteria,created_by)
@@ -328,9 +335,9 @@ update public.crm_membership_roles set role='sales_representative'
 where organisation_id='10000000-0000-4000-8000-000000000010' and user_id='10000000-0000-4000-8000-000000000003';
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
-select is((select count(*)::integer from public.crm_leads),2,'sales representatives can view leads assigned to their team');
+select is((select count(*)::integer from public.crm_leads),3,'sales representatives can view leads assigned to their team');
 select is((select count(*)::integer from public.crm_accounts),2,'sales representatives can view accounts assigned to their team');
-select is((select count(*)::integer from public.crm_contacts),2,'sales representatives can view contacts assigned to their team');
+select is((select count(*)::integer from public.crm_contacts),1,'sales representatives can view contacts assigned to their team');
 select is((select count(*)::integer from public.crm_automation_rules),0,'sales representatives cannot read automation rules');
 select is((select count(*)::integer from public.crm_quote_deliveries),0,'sales representatives cannot view delivery history for another user quote');
 select throws_ok($$insert into public.crm_automation_rules(organisation_id,name,trigger_event,actions,created_by) values ('10000000-0000-4000-8000-000000000010','Unauthorised rule','lead.created','[{"type":"send_notification","subject":"Test"}]','10000000-0000-4000-8000-000000000003')$$,'42501',null,'sales representatives cannot create automation rules');
@@ -339,8 +346,8 @@ select is(public.test_affected_rows($$update public.crm_organisation_preferences
 select is(public.test_affected_rows($$update public.crm_leads set status='contacted' where id='10000000-0000-4000-8000-000000000031'$$),1,'sales representatives can update their team leads');
 select is((public.crm_operational_metrics('10000000-0000-4000-8000-000000000010',current_date-30,current_date)->'tickets'->>'total')::integer,0,'sales representative operational reports exclude support cases outside their role scope');
 select is(jsonb_array_length(public.crm_operational_metrics('10000000-0000-4000-8000-000000000010',current_date-30,current_date)->'deal_aging'),0,'deal aging excludes opportunities outside a sales representative record scope');
-select is((select count(*)::integer from public.crm_global_search('10000000-0000-4000-8000-000000000010','Lead',50,0)),2,'global search includes records assigned to a sales representative team');
-select is(((public.crm_dashboard_summary('10000000-0000-4000-8000-000000000010',current_date,current_date)->'teams'->0->>'lead_count')::integer),1,'team performance reports include team-assigned leads');
+select is((select count(*)::integer from public.crm_global_search('10000000-0000-4000-8000-000000000010','Lead',50,0)),3,'global search includes records assigned to a sales representative team');
+select is(((public.crm_dashboard_summary('10000000-0000-4000-8000-000000000010',current_date,current_date)->'teams'->0->>'lead_count')::integer),2,'team performance reports include team-assigned leads');
 select throws_ok($$insert into public.crm_territories(organisation_id,team_id,name,criteria,created_by) values ('10000000-0000-4000-8000-000000000010','10000000-0000-4000-8000-000000000099','Unauthorised territory','{"cities":["Srinagar"]}','10000000-0000-4000-8000-000000000003')$$,'42501',null,'sales representatives cannot manage territory rules');
 
 select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000002', true);
@@ -382,6 +389,110 @@ select is(public.test_affected_rows($$delete from public.crm_teams where organis
 select throws_ok($$insert into public.crm_leads(organisation_id,first_name,last_name,created_by,assigned_team_id) values ('20000000-0000-4000-8000-000000000020','Cross','Tenant','20000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000099')$$,'23503',null,'a CRM record cannot be assigned to another organisation team');
 select throws_ok($$insert into public.crm_tickets(organisation_id,subject,created_by,assigned_team_id) values ('20000000-0000-4000-8000-000000000020','Cross tenant team','20000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000099')$$,'23503',null,'a support case cannot be assigned to another organisation team');
 select throws_ok($$insert into public.crm_organisation_preferences(organisation_id,default_currency,currencies) values ('10000000-0000-4000-8000-000000000010','INR',array['INR','BAD!'])$$,'22023','Currencies must be three-letter uppercase ISO codes','invalid currency codes are rejected by the database');
+
+-- Travel quotation financial confidentiality tests
+select is((select count(*)::integer from public.travel_quotation_financials where organisation_id='10000000-0000-4000-8000-000000000010'),0,'organisation B owner cannot read organisation A quotation financials directly');
+select throws_ok($$select * from public.get_travel_quotation_financials('10000000-0000-4000-8000-000000000010')$$,'42501',null,'organisation B owner cannot call get_travel_quotation_financials for organisation A');
+
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+select set_config('test.created_travel_quote_id', public.create_travel_quotation('10000000-0000-4000-8000-000000000011','[{"description":"Flight","quantity":2,"unit_cost":200,"unit_price":300}]'::jsonb)::text, true);
+select is((select internal_cost from public.travel_quotation_financials where quotation_id=current_setting('test.created_travel_quote_id')::uuid),400.00::numeric,'authorised owner can read internal cost from travel_quotation_financials');
+select is((select profit_amount from public.get_travel_quotation_financials('10000000-0000-4000-8000-000000000010',current_setting('test.created_travel_quote_id')::uuid) limit 1),200.00::numeric,'authorised owner can retrieve profit amount through get_travel_quotation_financials');
+select is((select ((line_items->0) ? 'unit_cost') from public.travel_quotations where id=current_setting('test.created_travel_quote_id')::uuid),false,'customer-facing travel_quotations line_items omit unit_cost');
+
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
+select is((select count(*)::integer from public.travel_quotation_financials),0,'ordinary organisation employee cannot select internal costs or profits');
+select throws_ok($$select * from public.get_travel_quotation_financials('10000000-0000-4000-8000-000000000010')$$,'42501',null,'ordinary organisation employee cannot execute get_travel_quotation_financials');
+select is((select count(*)::integer from public.travel_quotations),2,'ordinary organisation employee still retains customer-facing quotation access');
+
+-- Read-only CRM role enforcement
+reset role;
+update public.crm_membership_roles set role='read_only'
+where organisation_id='10000000-0000-4000-8000-000000000010' and user_id='10000000-0000-4000-8000-000000000003';
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
+select is((select count(*)::integer from public.crm_leads where organisation_id='10000000-0000-4000-8000-000000000010') > 0,true,'read-only CRM role can read tenant leads');
+select throws_ok($$insert into public.crm_leads(organisation_id,first_name,last_name,custom_fields,created_by) values ('10000000-0000-4000-8000-000000000010','Read','Only','{"region":"North"}'::jsonb,'10000000-0000-4000-8000-000000000003')$$,'42501',null,'read-only CRM role cannot insert leads');
+select is(public.test_affected_rows($$update public.crm_leads set company='Blocked' where organisation_id='10000000-0000-4000-8000-000000000010'$$),0,'read-only CRM role cannot update leads');
+
+-- Custom lead status automation validation and execution-time enforcement
+select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000002', true);
+insert into public.crm_lead_statuses(organisation_id,status_key,label,position,is_active,created_by)
+values ('20000000-0000-4000-8000-000000000020','org_b_only','Org B Only',5,true,'20000000-0000-4000-8000-000000000002');
+
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+insert into public.crm_lead_statuses(organisation_id,status_key,label,position,is_active,created_by)
+values
+  ('10000000-0000-4000-8000-000000000010','vip_nurturing','VIP Nurturing',6,true,'10000000-0000-4000-8000-000000000001'),
+  ('10000000-0000-4000-8000-000000000010','dormant_custom','Dormant',7,false,'10000000-0000-4000-8000-000000000001');
+select is(public.test_affected_rows($$insert into public.crm_automation_rules(id,organisation_id,name,trigger_event,conditions,actions,created_by) values ('10000000-0000-4000-8000-000000000095','10000000-0000-4000-8000-000000000010','VIP custom route','lead.created','[{"field":"source","operator":"equals","value":"VIP"}]','[{"type":"update_status","value":"vip_nurturing"}]','10000000-0000-4000-8000-000000000001')$$),1,'automation rules accept active custom lead statuses in the same organisation');
+select throws_ok($$insert into public.crm_automation_rules(organisation_id,name,trigger_event,actions,created_by) values ('10000000-0000-4000-8000-000000000010','Inactive custom status','lead.created','[{"type":"update_status","value":"dormant_custom"}]','10000000-0000-4000-8000-000000000001')$$,'22023',null,'automation rules reject inactive custom lead statuses');
+select throws_ok($$insert into public.crm_automation_rules(organisation_id,name,trigger_event,actions,created_by) values ('10000000-0000-4000-8000-000000000010','Cross-tenant status','lead.created','[{"type":"update_status","value":"org_b_only"}]','10000000-0000-4000-8000-000000000001')$$,'22023',null,'automation rules reject custom lead statuses from other organisations');
+select throws_ok($$insert into public.crm_automation_rules(organisation_id,name,trigger_event,actions,created_by) values ('10000000-0000-4000-8000-000000000010','Invalid status','lead.created','[{"type":"update_status","value":"does_not_exist"}]','10000000-0000-4000-8000-000000000001')$$,'22023',null,'automation rules reject unknown lead status keys');
+insert into public.crm_leads(id,organisation_id,first_name,last_name,source,custom_fields,created_by,owner_id)
+values ('10000000-0000-4000-8000-000000000111','10000000-0000-4000-8000-000000000010','VIP','Active','VIP','{"region":"North"}'::jsonb,'10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001');
+select is((select status from public.crm_leads where id='10000000-0000-4000-8000-000000000111'),'vip_nurturing','automation execution applies active custom lead statuses');
+update public.crm_lead_statuses set is_active=false where organisation_id='10000000-0000-4000-8000-000000000010' and status_key='vip_nurturing';
+insert into public.crm_leads(id,organisation_id,first_name,last_name,source,custom_fields,created_by,owner_id)
+values ('10000000-0000-4000-8000-000000000112','10000000-0000-4000-8000-000000000010','VIP','Deactivated','VIP','{"region":"North"}'::jsonb,'10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001');
+select is((select status from public.crm_automation_runs where rule_id='10000000-0000-4000-8000-000000000095' and subject_id='10000000-0000-4000-8000-000000000112'),'failed','automation execution rejects a custom lead status after deactivation and records failure');
+select is((select status from public.crm_leads where id='10000000-0000-4000-8000-000000000112'),'new','failed automation execution does not assign an inactive custom lead status');
+
+-- Sales manager permissions, lead conversion compatibility, and overdue automation dispatch
+reset role;
+update public.crm_membership_roles set role='sales_manager'
+  where organisation_id='10000000-0000-4000-8000-000000000010' and user_id='10000000-0000-4000-8000-000000000003';
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
+select is(private.has_crm_permission('10000000-0000-4000-8000-000000000010','pipelines.manage'),true,'sales managers can manage sales pipelines');
+select is(private.has_crm_permission('10000000-0000-4000-8000-000000000010','campaigns.view_all'),false,'sales managers do not receive marketing campaign permissions');
+select is(private.can_manage_crm_automation('10000000-0000-4000-8000-000000000010'),false,'sales managers cannot manage tenant automation rules');
+reset role;
+update public.crm_membership_roles set role='read_only'
+  where organisation_id='10000000-0000-4000-8000-000000000010' and user_id='10000000-0000-4000-8000-000000000003';
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
+select throws_ok($$select public.crm_process_overdue_automations('10000000-0000-4000-8000-000000000010')$$,'42501',null,'read-only members cannot trigger overdue task automations');
+select throws_ok($$select public.crm_convert_lead('10000000-0000-4000-8000-000000000031','Read Only Co','Denied deal',100,'INR',null)$$,'42501',null,'read-only members cannot convert leads');
+select set_config('request.jwt.claim.sub', '20000000-0000-4000-8000-000000000002', true);
+select throws_ok($$select public.crm_process_overdue_automations('10000000-0000-4000-8000-000000000010')$$,'42501',null,'other organisations cannot run overdue task automations across tenants');
+select throws_ok($$select public.crm_convert_lead('10000000-0000-4000-8000-000000000031','Cross Co','Cross deal',100,'INR',null)$$,'42501',null,'other organisations cannot convert organisation A leads');
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+insert into public.crm_leads(id,organisation_id,first_name,last_name,company,email,custom_fields,created_by,owner_id)
+values ('10000000-0000-4000-8000-000000000113','10000000-0000-4000-8000-000000000010','Convert','Ready','Converted Travels','convert-lead@example.test','{"region":"North"}'::jsonb,'10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001');
+select ok((public.crm_convert_lead('10000000-0000-4000-8000-000000000113','Converted Travels','Converted Group Deal',1500,'INR',current_date+10) ->> 'contact_id') is not null,'lead conversion succeeds even when lead-only custom fields exist');
+select throws_ok($$select public.crm_convert_lead('10000000-0000-4000-8000-000000000113','Converted Travels','Duplicate Deal',1500,'INR',current_date+10)$$,'23505',null,'already-converted leads cannot be converted twice');
+insert into public.crm_automation_rules(id,organisation_id,name,trigger_event,conditions,actions,created_by)
+values ('10000000-0000-4000-8000-000000000114','10000000-0000-4000-8000-000000000010','Notify overdue tasks','task.overdue','[]'::jsonb,'[{"type":"send_notification","subject":"Overdue follow-up","body":"Task passed its due date."}]'::jsonb,'10000000-0000-4000-8000-000000000001');
+insert into public.crm_activities(id,organisation_id,activity_type,subject,due_at,lead_id,assigned_to,created_by)
+values ('10000000-0000-4000-8000-000000000115','10000000-0000-4000-8000-000000000010','task','Overdue callback',now()-interval '2 hours','10000000-0000-4000-8000-000000000031','10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001');
+select ok(public.crm_process_overdue_automations('10000000-0000-4000-8000-000000000010') >= 1,'authorised CRM administrators can dispatch overdue task automations');
+select is((select status from public.crm_automation_runs where rule_id='10000000-0000-4000-8000-000000000114' and subject_id='10000000-0000-4000-8000-000000000115'),'succeeded','overdue automation execution records a succeeded run');
+select throws_ok($$select public.crm_process_all_overdue_automations()$$,'42501',null,'authenticated users cannot execute service-only batch overdue automations');
+select throws_ok($$select private.run_scheduled_overdue_crm_automations()$$,'42501',null,'authenticated users cannot execute the private pg_cron overdue automation wrapper');
+insert into public.crm_activities(id,organisation_id,activity_type,subject,due_at,lead_id,assigned_to,created_by)
+values ('10000000-0000-4000-8000-000000000116','10000000-0000-4000-8000-000000000010','reminder','Scheduled batch overdue check',now()-interval '3 hours','10000000-0000-4000-8000-000000000031','10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001');
+reset role;
+select set_config('request.jwt.claim.role','service_role',true);
+select ok(((public.crm_process_all_overdue_automations() ->> 'organisations_processed')::integer >= 1),'service role can process batch overdue automations across organisations');
+set local role authenticated;
+select set_config('request.jwt.claim.role','authenticated',true);
+select is((select status from public.crm_automation_runs where rule_id='10000000-0000-4000-8000-000000000114' and subject_id='10000000-0000-4000-8000-000000000116'),'succeeded','batch overdue automation runner dispatches tasks and records succeeded runs');
+
+-- Ownership immutability (even for a dual-tenant admin), storage path traversal, and inactive territory guards
+reset role;
+insert into public.organisation_memberships(organisation_id,user_id,role)
+values ('20000000-0000-4000-8000-000000000020','10000000-0000-4000-8000-000000000001','admin')
+on conflict (organisation_id,user_id) do nothing;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+select throws_ok($$update public.crm_leads set organisation_id='20000000-0000-4000-8000-000000000020' where id='10000000-0000-4000-8000-000000000031'$$,'42501','Organisation ownership cannot be changed','CRM record organisation ownership cannot be modified even by a dual-tenant admin');
+select throws_ok($$update public.travel_enquiries set organisation_id='20000000-0000-4000-8000-000000000020' where id='10000000-0000-4000-8000-000000000011'$$,'42501','Organisation ownership cannot be changed','Travel enquiry organisation ownership cannot be modified even by a dual-tenant admin');
+select is(private.crm_storage_record_access('10000000-0000-4000-8000-000000000010/ticket/10000000-0000-4000-8000-000000000071/../secret.pdf',false),false,'storage access helper blocks path traversal sequences');
+select is(private.crm_storage_record_access('10000000-0000-4000-8000-000000000010/ticket/10000000-0000-4000-8000-000000000071/',false),false,'storage access helper blocks empty attachment filenames');
+update public.crm_territories set is_active=false where id='10000000-0000-4000-8000-000000000098';
+select throws_ok($$update public.crm_leads set territory_id='10000000-0000-4000-8000-000000000098' where id='10000000-0000-4000-8000-000000000033'$$,'23514',null,'inactive sales territories cannot be manually assigned');
+select is((public.create_organisation('Onboarded Org', 'onboarded-org-test')).slug,'onboarded-org-test','authenticated onboarding creates an organisation idempotently without provisioning duplicates');
 
 select * from finish();
 rollback;

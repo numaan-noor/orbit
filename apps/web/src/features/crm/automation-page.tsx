@@ -108,12 +108,29 @@ const conditionFieldsFor = (event: Trigger) =>
         : event === "quote.accepted"
           ? ["status", "amount", "stage_id", "owner_id"]
           : ["owner_id"];
-const statusOptions = (event: Trigger) =>
+type LeadStatusOption = { status_key: string; label: string };
+const defaultLeadStatusOptions: LeadStatusOption[] = [
+  { status_key: "new", label: "New" },
+  { status_key: "contacted", label: "Contacted" },
+  { status_key: "qualified", label: "Qualified" },
+  { status_key: "converted", label: "Converted" },
+  { status_key: "disqualified", label: "Disqualified" },
+];
+const statusOptions = (event: Trigger, leadStatuses: LeadStatusOption[]): LeadStatusOption[] =>
   event.startsWith("ticket.")
-    ? ["open", "in_progress", "waiting_customer", "escalated", "resolved", "closed"]
+    ? [
+        { status_key: "open", label: "open" },
+        { status_key: "in_progress", label: "in_progress" },
+        { status_key: "waiting_customer", label: "waiting_customer" },
+        { status_key: "escalated", label: "escalated" },
+        { status_key: "resolved", label: "resolved" },
+        { status_key: "closed", label: "closed" },
+      ]
     : event === "quote.accepted"
-      ? ["accepted"]
-      : ["new", "contacted", "qualified", "converted", "disqualified"];
+      ? [{ status_key: "accepted", label: "accepted" }]
+      : leadStatuses.length
+        ? leadStatuses
+        : defaultLeadStatusOptions;
 const actionsFor = (event: Trigger) =>
   event.startsWith("lead.")
     ? actionTypes
@@ -224,6 +241,21 @@ export default function AutomationPage() {
         .order("position");
       if (error) throw error;
       return (data ?? []) as Stage[];
+    },
+  });
+  const leadStatuses = useQuery({
+    queryKey: ["crm-lead-statuses", orgId],
+    enabled: Boolean(orgId && supabase && canManage),
+    queryFn: async () => {
+      if (!supabase || !orgId) throw new Error("Supabase is not configured.");
+      const { data, error } = await supabase
+        .from("crm_lead_statuses")
+        .select("status_key,label")
+        .eq("organisation_id", orgId)
+        .eq("is_active", true)
+        .order("position");
+      if (error) throw error;
+      return (data ?? []) as LeadStatusOption[];
     },
   });
 
@@ -547,9 +579,13 @@ export default function AutomationPage() {
                         onChange={(e) => change({ value: e.target.value })}
                       >
                         <option value="">Choose status</option>
-                        {statusOptions(trigger).map((status) => (
-                          <option key={status}>{status}</option>
-                        ))}
+                        {statusOptions(trigger, leadStatuses.data ?? defaultLeadStatusOptions).map(
+                          (status) => (
+                            <option key={status.status_key} value={status.status_key}>
+                              {status.label}
+                            </option>
+                          ),
+                        )}
                       </select>
                     ) : (
                       <input
@@ -706,9 +742,13 @@ export default function AutomationPage() {
                         }
                       >
                         <option value="">Choose status</option>
-                        {statusOptions(trigger).map((status) => (
-                          <option key={status}>{status}</option>
-                        ))}
+                        {statusOptions(trigger, leadStatuses.data ?? defaultLeadStatusOptions).map(
+                          (status) => (
+                            <option key={status.status_key} value={status.status_key}>
+                              {status.label}
+                            </option>
+                          ),
+                        )}
                       </select>
                     ) : (
                       <input

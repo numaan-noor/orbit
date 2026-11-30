@@ -465,6 +465,19 @@
     // },
   },
 
+  "functions": {
+    "crm-quote-delivery": {
+      "verify_jwt": true,
+    },
+    "crm-ticket-response": {
+      "verify_jwt": true,
+    },
+    "crm-overdue-automations": {
+      // Scheduler invocations authenticate via constant-time x-cron-secret without a user JWT.
+      "verify_jwt": false,
+    },
+  },
+
   "analytics": {
     "enabled": true,
     "port": 54327,
